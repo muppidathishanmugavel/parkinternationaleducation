@@ -76,9 +76,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Supabase Cloud Database Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="css/styles.css">
 
@@ -1424,10 +1421,6 @@
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   <span>Export to Excel</span>
                 </button>
-                <button type="button" class="supabase-badge-btn" id="supabase-status-pill" onclick="openSupabaseModal()" title="Configure Supabase Cloud Database">
-                  <span class="supabase-badge-dot"></span>
-                  <span id="supabase-pill-text">Supabase Cloud</span>
-                </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openBackupModal()" title="Download or restore full database backup">
                   <span>💾 Backup / Restore</span>
                 </button>
@@ -2120,45 +2113,6 @@
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
           <button type="button" class="btn btn-outline-secondary" onclick="closeAdminAddModal()">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Student</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       ADMIN: SUPABASE CLOUD DATABASE CONFIGURATION MODAL
-       ==================================================================== -->
-  <div class="admin-modal-backdrop" id="admin-supabase-modal" role="dialog" aria-modal="true" aria-labelledby="admin-supabase-title">
-    <div class="admin-modal-dialog">
-      <div class="admin-modal-header">
-        <h3 class="admin-modal-title" id="admin-supabase-title">☁️ Supabase Cloud Backend Settings</h3>
-        <button type="button" class="lead-modal-close" onclick="closeSupabaseModal()" aria-label="Close dialog">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <div style="font-size: 13.5px; color: var(--color-text-muted); margin-bottom: 16px; line-height: 1.5;">
-        Connect your free Supabase PostgreSQL database to store student inquiries and fee records permanently in the cloud. Data is synced in real-time across all Tirunelveli and branch computers.
-      </div>
-      <form id="admin-supabase-form" onsubmit="saveSupabaseConfig(event)">
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label class="form-label">Supabase Project URL *</label>
-          <input type="url" id="supabase-url-input" class="form-control" placeholder="https://xxxxxxxxxxxx.supabase.co" required>
-          <small style="font-size: 11.5px; color: #64748B;">Found in your Supabase Dashboard ➔ Project Settings ➔ API ➔ Project URL</small>
-        </div>
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label class="form-label">Supabase Anon Public API Key *</label>
-          <input type="password" id="supabase-key-input" class="form-control" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required>
-          <small style="font-size: 11.5px; color: #64748B;">Found in your Supabase Dashboard ➔ Project Settings ➔ API ➔ Project API keys (anon / public)</small>
-        </div>
-        <div id="supabase-conn-status" style="display: none; padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 14px;"></div>
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px;">
-          <button type="button" class="btn btn-sm btn-outline-primary" onclick="syncLocalToSupabase()" id="btn-sync-supabase">
-            <span>⬆️ Upload All Local Records to Cloud</span>
-          </button>
-          <div style="display: flex; gap: 8px;">
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="disconnectSupabase()">Disconnect</button>
-            <button type="submit" class="btn btn-sm btn-primary">Save &amp; Connect</button>
-          </div>
         </div>
       </form>
     </div>
