@@ -76,9 +76,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Supabase Cloud Database Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <!-- Main Stylesheet -->
   <style>
 /* ==========================================================================
@@ -2759,45 +2756,6 @@ summary:focus-visible {
 .admin-kpi-card.purple { border-left: 4px solid #7C3AED; }
 .admin-kpi-card.red { border-left: 4px solid #DC2626; }
 
-.supabase-badge-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid var(--color-border);
-  background: #FFFFFF;
-  color: var(--color-text-main);
-  transition: all var(--transition-fast);
-}
-
-.supabase-badge-btn:hover {
-  background-color: #F8FAFC;
-  border-color: #CBD5E1;
-}
-
-.supabase-badge-btn.connected {
-  border-color: #86EFAC;
-  background: #F0FDF4;
-  color: #166534;
-}
-
-.supabase-badge-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #94A3B8;
-  flex-shrink: 0;
-}
-
-.supabase-badge-btn.connected .supabase-badge-dot {
-  background: #22C55E;
-  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.3);
-}
-
 /* Filter Bar */
 .admin-filters-bar {
   background-color: var(--color-white);
@@ -5260,10 +5218,6 @@ summary:focus-visible {
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   <span>Export to Excel</span>
                 </button>
-                <button type="button" class="supabase-badge-btn" id="supabase-status-pill" onclick="openSupabaseModal()" title="Configure Supabase Cloud Database">
-                  <span class="supabase-badge-dot"></span>
-                  <span id="supabase-pill-text">Supabase Cloud</span>
-                </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openBackupModal()" title="Download or restore full database backup">
                   <span>💾 Backup / Restore</span>
                 </button>
@@ -5956,45 +5910,6 @@ summary:focus-visible {
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
           <button type="button" class="btn btn-outline-secondary" onclick="closeAdminAddModal()">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Student</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       ADMIN: SUPABASE CLOUD DATABASE CONFIGURATION MODAL
-       ==================================================================== -->
-  <div class="admin-modal-backdrop" id="admin-supabase-modal" role="dialog" aria-modal="true" aria-labelledby="admin-supabase-title">
-    <div class="admin-modal-dialog">
-      <div class="admin-modal-header">
-        <h3 class="admin-modal-title" id="admin-supabase-title">☁️ Supabase Cloud Backend Settings</h3>
-        <button type="button" class="lead-modal-close" onclick="closeSupabaseModal()" aria-label="Close dialog">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <div style="font-size: 13.5px; color: var(--color-text-muted); margin-bottom: 16px; line-height: 1.5;">
-        Connect your free Supabase PostgreSQL database to store student inquiries and fee records permanently in the cloud. Data is synced in real-time across all Tirunelveli and branch computers.
-      </div>
-      <form id="admin-supabase-form" onsubmit="saveSupabaseConfig(event)">
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label class="form-label">Supabase Project URL *</label>
-          <input type="url" id="supabase-url-input" class="form-control" placeholder="https://xxxxxxxxxxxx.supabase.co" required>
-          <small style="font-size: 11.5px; color: #64748B;">Found in your Supabase Dashboard ➔ Project Settings ➔ API ➔ Project URL</small>
-        </div>
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label class="form-label">Supabase Anon Public API Key *</label>
-          <input type="password" id="supabase-key-input" class="form-control" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required>
-          <small style="font-size: 11.5px; color: #64748B;">Found in your Supabase Dashboard ➔ Project Settings ➔ API ➔ Project API keys (anon / public)</small>
-        </div>
-        <div id="supabase-conn-status" style="display: none; padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 14px;"></div>
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px;">
-          <button type="button" class="btn btn-sm btn-outline-primary" onclick="syncLocalToSupabase()" id="btn-sync-supabase">
-            <span>⬆️ Upload All Local Records to Cloud</span>
-          </button>
-          <div style="display: flex; gap: 8px;">
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="disconnectSupabase()">Disconnect</button>
-            <button type="submit" class="btn btn-sm btn-primary">Save &amp; Connect</button>
-          </div>
         </div>
       </form>
     </div>
@@ -8716,9 +8631,6 @@ summary:focus-visible {
   const QUERIES_STORAGE_KEY = "park_admin_queries_v2";
   const PASS_STORAGE_KEY = "park_admin_password_v2";
   const AUTH_SESSION_KEY = "park_admin_session_auth";
-  const SUPABASE_URL_KEY = "park_supabase_url";
-  const SUPABASE_KEY_KEY = "park_supabase_key";
-  let supabaseClient = null;
 
   // Pre-loaded realistic inquiries
   const INITIAL_SAMPLE_QUERIES = [
@@ -8899,120 +8811,8 @@ summary:focus-visible {
   };
 
   // =========================================================================
-  // SUPABASE CLOUD & PERSISTENT STORAGE CONTROLLER
+  // PERSISTENT LOCAL STORAGE CONTROLLER
   // =========================================================================
-
-  function initSupabaseClient() {
-    try {
-      const url = localStorage.getItem(SUPABASE_URL_KEY);
-      const key = localStorage.getItem(SUPABASE_KEY_KEY);
-      if (url && key && window.supabase && window.supabase.createClient) {
-        supabaseClient = window.supabase.createClient(url, key);
-        updateSupabasePill(true);
-        fetchQueriesFromSupabase();
-        return supabaseClient;
-      }
-    } catch (e) {
-      console.warn("Supabase init error:", e);
-    }
-    supabaseClient = null;
-    updateSupabasePill(false);
-    return null;
-  }
-
-  function updateSupabasePill(isConnected) {
-    const pill = $("supabase-status-pill");
-    const text = $("supabase-pill-text");
-    if (!pill || !text) return;
-    if (isConnected) {
-      pill.classList.add("connected");
-      text.textContent = "Supabase: Connected";
-      pill.title = "Connected to Supabase PostgreSQL database. Click to manage cloud settings.";
-    } else {
-      pill.classList.remove("connected");
-      text.textContent = "Supabase Cloud";
-      pill.title = "Connect to your Supabase PostgreSQL cloud database.";
-    }
-  }
-
-  async function fetchQueriesFromSupabase() {
-    if (!supabaseClient) return null;
-    try {
-      const { data, error } = await supabaseClient
-        .from('students')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn("Supabase select error:", error.message || error);
-        return null;
-      }
-      if (data && Array.isArray(data)) {
-        const mapped = data.map(row => ({
-          id: row.id,
-          date: row.date || new Date(row.created_at).toLocaleDateString("en-IN"),
-          source: row.source || "Website Inquiry",
-          name: row.name || "Student",
-          phone: row.phone || "",
-          email: row.email || "",
-          course: row.course || "Medicine (MBBS)",
-          country: row.country || "Uzbekistan",
-          uni: row.uni || "",
-          city: row.city || "Tamil Nadu",
-          branch: row.branch || "Tirunelveli Head Office",
-          stage: row.stage || "New Enquiry",
-          totalFees: Number(row.total_fees) || 0,
-          paidFees: Number(row.paid_fees) || 0,
-          balanceFees: Number(row.balance_fees) !== undefined ? Number(row.balance_fees) : Math.max(0, (Number(row.total_fees) || 0) - (Number(row.paid_fees) || 0)),
-          currentPosition: row.current_position || "",
-          reqs: row.reqs || "",
-          remarks: row.remarks || ""
-        }));
-        saveQueriesToStorage(mapped);
-        renderAdminDashboard();
-        return mapped;
-      }
-    } catch (err) {
-      console.warn("Supabase fetch failed:", err);
-    }
-    return null;
-  }
-
-  async function syncQueryToSupabase(q, action = "upsert") {
-    if (!supabaseClient) return;
-    try {
-      if (action === "delete") {
-        await supabaseClient.from('students').delete().eq('id', q.id);
-      } else {
-        const total = Number(q.totalFees) || 0;
-        const paid = Number(q.paidFees) || 0;
-        const balance = (q.balanceFees !== undefined) ? Number(q.balanceFees) : Math.max(0, total - paid);
-        const payload = {
-          id: q.id,
-          date: q.date,
-          source: q.source || "Website Inquiry",
-          name: q.name,
-          phone: q.phone,
-          email: q.email || "",
-          course: q.course || "Medicine (MBBS)",
-          country: q.country || "Uzbekistan",
-          uni: q.uni || "",
-          city: q.city || "",
-          branch: q.branch || "Tirunelveli Head Office",
-          stage: q.stage || "New Enquiry",
-          total_fees: total,
-          paid_fees: paid,
-          balance_fees: balance,
-          current_position: q.currentPosition || "",
-          reqs: q.reqs || "",
-          remarks: q.remarks || ""
-        };
-        await supabaseClient.from('students').upsert(payload);
-      }
-    } catch (err) {
-      console.warn("Supabase syncQuery error:", err);
-    }
-  }
 
   function getQueriesFromStorage() {
     try {
@@ -9062,7 +8862,6 @@ summary:focus-visible {
     };
     list.unshift(newEntry);
     saveQueriesToStorage(list);
-    syncQueryToSupabase(newEntry, "upsert");
   }
 
   function getStageBadgeClass(stage) {
@@ -9108,7 +8907,6 @@ summary:focus-visible {
     if (kpiFeesPaid) kpiFeesPaid.textContent = "₹" + sumPaidFees.toLocaleString("en-IN");
     if (kpiFeesBalance) kpiFeesBalance.textContent = "₹" + sumBalanceFees.toLocaleString("en-IN");
 
-    updateSupabasePill(!!supabaseClient);
     filterAdminQueries();
   };
 
@@ -9458,7 +9256,6 @@ summary:focus-visible {
     }
 
     saveQueriesToStorage(list);
-    syncQueryToSupabase(item, "upsert");
     renderAdminDashboard();
   };
 
@@ -9526,7 +9323,6 @@ summary:focus-visible {
     if ($("edit-counsellor-remarks")) item.remarks = $("edit-counsellor-remarks").value.trim();
 
     saveQueriesToStorage(list);
-    syncQueryToSupabase(item, "upsert");
     closeAdminEditModal();
     renderAdminDashboard();
   };
@@ -9593,143 +9389,9 @@ summary:focus-visible {
   window.deleteAdminQuery = function(id) {
     if (!confirm(`Are you sure you want to delete student query ${id}?`)) return;
     let list = getQueriesFromStorage();
-    const item = list.find(q => q.id === id);
     list = list.filter(q => q.id !== id);
     saveQueriesToStorage(list);
-    if (item) syncQueryToSupabase(item, "delete");
     renderAdminDashboard();
-  };
-
-  // =========================================================================
-  // SUPABASE CONFIGURATION MODAL CONTROLLERS
-  // =========================================================================
-
-  window.openSupabaseModal = function() {
-    const urlInput = $("supabase-url-input");
-    const keyInput = $("supabase-key-input");
-    const statusDiv = $("supabase-conn-status");
-
-    if (urlInput) urlInput.value = localStorage.getItem(SUPABASE_URL_KEY) || "";
-    if (keyInput) keyInput.value = localStorage.getItem(SUPABASE_KEY_KEY) || "";
-    if (statusDiv) {
-      if (supabaseClient) {
-        statusDiv.style.display = "block";
-        statusDiv.style.background = "#DCFCE7";
-        statusDiv.style.color = "#15803D";
-        statusDiv.textContent = "✓ Connected to live Supabase PostgreSQL database. Realtime cloud sync is active.";
-      } else {
-        statusDiv.style.display = "none";
-      }
-    }
-
-    const modal = $("admin-supabase-modal");
-    if (modal) {
-      modal.classList.add("open");
-      document.body.style.overflow = "hidden";
-    }
-  };
-
-  window.closeSupabaseModal = function() {
-    const modal = $("admin-supabase-modal");
-    if (modal) {
-      modal.classList.remove("open");
-      document.body.style.overflow = "";
-    }
-  };
-
-  window.saveSupabaseConfig = async function(e) {
-    if (e) e.preventDefault();
-    const url = $("supabase-url-input") ? $("supabase-url-input").value.trim() : "";
-    const key = $("supabase-key-input") ? $("supabase-key-input").value.trim() : "";
-    const statusDiv = $("supabase-conn-status");
-
-    if (!url || !key) {
-      alert("Please provide both Supabase Project URL and Anon API Key.");
-      return;
-    }
-
-    if (!window.supabase || !window.supabase.createClient) {
-      alert("Supabase SDK is still loading. Please check your internet connection.");
-      return;
-    }
-
-    try {
-      if (statusDiv) {
-        statusDiv.style.display = "block";
-        statusDiv.style.background = "#FEF3C7";
-        statusDiv.style.color = "#B45309";
-        statusDiv.textContent = "Testing connection to Supabase...";
-      }
-
-      const testClient = window.supabase.createClient(url, key);
-      const { error } = await testClient.from('students').select('id').limit(1);
-
-      if (error && error.code !== "PGRST116") {
-        throw new Error(error.message || "Failed to query students table. Ensure you ran the SQL schema in Supabase.");
-      }
-
-      localStorage.setItem(SUPABASE_URL_KEY, url);
-      localStorage.setItem(SUPABASE_KEY_KEY, key);
-      supabaseClient = testClient;
-      updateSupabasePill(true);
-
-      if (statusDiv) {
-        statusDiv.style.background = "#DCFCE7";
-        statusDiv.style.color = "#15803D";
-        statusDiv.textContent = "✓ Connection Successful! Supabase is now your primary cloud backend.";
-      }
-
-      setTimeout(() => {
-        closeSupabaseModal();
-        fetchQueriesFromSupabase();
-      }, 1200);
-
-    } catch (err) {
-      if (statusDiv) {
-        statusDiv.style.display = "block";
-        statusDiv.style.background = "#FEE2E2";
-        statusDiv.style.color = "#B91C1C";
-        statusDiv.textContent = "Connection Error: " + (err.message || err);
-      }
-    }
-  };
-
-  window.disconnectSupabase = function() {
-    if (!confirm("Disconnect Supabase cloud? The system will revert to local browser storage.")) return;
-    localStorage.removeItem(SUPABASE_URL_KEY);
-    localStorage.removeItem(SUPABASE_KEY_KEY);
-    supabaseClient = null;
-    updateSupabasePill(false);
-    closeSupabaseModal();
-    renderAdminDashboard();
-  };
-
-  window.syncLocalToSupabase = async function() {
-    if (!supabaseClient) {
-      alert("Please connect to Supabase first before syncing.");
-      return;
-    }
-    const list = getQueriesFromStorage();
-    if (!list.length) {
-      alert("No local records to upload.");
-      return;
-    }
-
-    const btn = $("btn-sync-supabase");
-    if (btn) btn.textContent = "Uploading...";
-
-    try {
-      let successCount = 0;
-      for (const item of list) {
-        await syncQueryToSupabase(item, "upsert");
-        successCount++;
-      }
-      alert(`Successfully uploaded ${successCount} student records to Supabase Cloud!`);
-    } catch (err) {
-      alert("Upload incomplete: " + err.message);
-    } finally {
-      if (btn) btn.textContent = "⬆️ Upload All Local Records to Cloud";
-    }
   };
 
   // =========================================================================
@@ -9784,9 +9446,6 @@ summary:focus-visible {
         if (!confirm(`Found ${records.length} records in this backup file. Restore and overwrite current data?`)) return;
 
         saveQueriesToStorage(records);
-        if (supabaseClient) {
-          records.forEach(r => syncQueryToSupabase(r, "upsert"));
-        }
         renderAdminDashboard();
         closeBackupModal();
         alert(`Restored ${records.length} student records successfully!`);
@@ -9930,7 +9589,10 @@ summary:focus-visible {
 
   // Initialize Entire Page
   function init() {
-    initSupabaseClient();
+    try {
+      localStorage.removeItem("park_supabase_url");
+      localStorage.removeItem("park_supabase_key");
+    } catch (e) {}
     renderNav();
     renderCourses();
     renderCountries();

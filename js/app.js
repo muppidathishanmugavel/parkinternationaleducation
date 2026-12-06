@@ -2635,9 +2635,6 @@
   const QUERIES_STORAGE_KEY = "park_admin_queries_v2";
   const PASS_STORAGE_KEY = "park_admin_password_v2";
   const AUTH_SESSION_KEY = "park_admin_session_auth";
-  const SUPABASE_URL_KEY = "park_supabase_url";
-  const SUPABASE_KEY_KEY = "park_supabase_key";
-  let supabaseClient = null;
 
   // Pre-loaded realistic inquiries
   const INITIAL_SAMPLE_QUERIES = [
@@ -2818,120 +2815,8 @@
   };
 
   // =========================================================================
-  // SUPABASE CLOUD & PERSISTENT STORAGE CONTROLLER
+  // PERSISTENT LOCAL STORAGE CONTROLLER
   // =========================================================================
-
-  function initSupabaseClient() {
-    try {
-      const url = localStorage.getItem(SUPABASE_URL_KEY);
-      const key = localStorage.getItem(SUPABASE_KEY_KEY);
-      if (url && key && window.supabase && window.supabase.createClient) {
-        supabaseClient = window.supabase.createClient(url, key);
-        updateSupabasePill(true);
-        fetchQueriesFromSupabase();
-        return supabaseClient;
-      }
-    } catch (e) {
-      console.warn("Supabase init error:", e);
-    }
-    supabaseClient = null;
-    updateSupabasePill(false);
-    return null;
-  }
-
-  function updateSupabasePill(isConnected) {
-    const pill = $("supabase-status-pill");
-    const text = $("supabase-pill-text");
-    if (!pill || !text) return;
-    if (isConnected) {
-      pill.classList.add("connected");
-      text.textContent = "Supabase: Connected";
-      pill.title = "Connected to Supabase PostgreSQL database. Click to manage cloud settings.";
-    } else {
-      pill.classList.remove("connected");
-      text.textContent = "Supabase Cloud";
-      pill.title = "Connect to your Supabase PostgreSQL cloud database.";
-    }
-  }
-
-  async function fetchQueriesFromSupabase() {
-    if (!supabaseClient) return null;
-    try {
-      const { data, error } = await supabaseClient
-        .from('students')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn("Supabase select error:", error.message || error);
-        return null;
-      }
-      if (data && Array.isArray(data)) {
-        const mapped = data.map(row => ({
-          id: row.id,
-          date: row.date || new Date(row.created_at).toLocaleDateString("en-IN"),
-          source: row.source || "Website Inquiry",
-          name: row.name || "Student",
-          phone: row.phone || "",
-          email: row.email || "",
-          course: row.course || "Medicine (MBBS)",
-          country: row.country || "Uzbekistan",
-          uni: row.uni || "",
-          city: row.city || "Tamil Nadu",
-          branch: row.branch || "Tirunelveli Head Office",
-          stage: row.stage || "New Enquiry",
-          totalFees: Number(row.total_fees) || 0,
-          paidFees: Number(row.paid_fees) || 0,
-          balanceFees: Number(row.balance_fees) !== undefined ? Number(row.balance_fees) : Math.max(0, (Number(row.total_fees) || 0) - (Number(row.paid_fees) || 0)),
-          currentPosition: row.current_position || "",
-          reqs: row.reqs || "",
-          remarks: row.remarks || ""
-        }));
-        saveQueriesToStorage(mapped);
-        renderAdminDashboard();
-        return mapped;
-      }
-    } catch (err) {
-      console.warn("Supabase fetch failed:", err);
-    }
-    return null;
-  }
-
-  async function syncQueryToSupabase(q, action = "upsert") {
-    if (!supabaseClient) return;
-    try {
-      if (action === "delete") {
-        await supabaseClient.from('students').delete().eq('id', q.id);
-      } else {
-        const total = Number(q.totalFees) || 0;
-        const paid = Number(q.paidFees) || 0;
-        const balance = (q.balanceFees !== undefined) ? Number(q.balanceFees) : Math.max(0, total - paid);
-        const payload = {
-          id: q.id,
-          date: q.date,
-          source: q.source || "Website Inquiry",
-          name: q.name,
-          phone: q.phone,
-          email: q.email || "",
-          course: q.course || "Medicine (MBBS)",
-          country: q.country || "Uzbekistan",
-          uni: q.uni || "",
-          city: q.city || "",
-          branch: q.branch || "Tirunelveli Head Office",
-          stage: q.stage || "New Enquiry",
-          total_fees: total,
-          paid_fees: paid,
-          balance_fees: balance,
-          current_position: q.currentPosition || "",
-          reqs: q.reqs || "",
-          remarks: q.remarks || ""
-        };
-        await supabaseClient.from('students').upsert(payload);
-      }
-    } catch (err) {
-      console.warn("Supabase syncQuery error:", err);
-    }
-  }
 
   function getQueriesFromStorage() {
     try {
@@ -2981,7 +2866,6 @@
     };
     list.unshift(newEntry);
     saveQueriesToStorage(list);
-    syncQueryToSupabase(newEntry, "upsert");
   }
 
   function getStageBadgeClass(stage) {
@@ -3027,7 +2911,6 @@
     if (kpiFeesPaid) kpiFeesPaid.textContent = "₹" + sumPaidFees.toLocaleString("en-IN");
     if (kpiFeesBalance) kpiFeesBalance.textContent = "₹" + sumBalanceFees.toLocaleString("en-IN");
 
-    updateSupabasePill(!!supabaseClient);
     filterAdminQueries();
   };
 
@@ -3377,7 +3260,6 @@
     }
 
     saveQueriesToStorage(list);
-    syncQueryToSupabase(item, "upsert");
     renderAdminDashboard();
   };
 
@@ -3445,7 +3327,6 @@
     if ($("edit-counsellor-remarks")) item.remarks = $("edit-counsellor-remarks").value.trim();
 
     saveQueriesToStorage(list);
-    syncQueryToSupabase(item, "upsert");
     closeAdminEditModal();
     renderAdminDashboard();
   };
@@ -3512,143 +3393,9 @@
   window.deleteAdminQuery = function(id) {
     if (!confirm(`Are you sure you want to delete student query ${id}?`)) return;
     let list = getQueriesFromStorage();
-    const item = list.find(q => q.id === id);
     list = list.filter(q => q.id !== id);
     saveQueriesToStorage(list);
-    if (item) syncQueryToSupabase(item, "delete");
     renderAdminDashboard();
-  };
-
-  // =========================================================================
-  // SUPABASE CONFIGURATION MODAL CONTROLLERS
-  // =========================================================================
-
-  window.openSupabaseModal = function() {
-    const urlInput = $("supabase-url-input");
-    const keyInput = $("supabase-key-input");
-    const statusDiv = $("supabase-conn-status");
-
-    if (urlInput) urlInput.value = localStorage.getItem(SUPABASE_URL_KEY) || "";
-    if (keyInput) keyInput.value = localStorage.getItem(SUPABASE_KEY_KEY) || "";
-    if (statusDiv) {
-      if (supabaseClient) {
-        statusDiv.style.display = "block";
-        statusDiv.style.background = "#DCFCE7";
-        statusDiv.style.color = "#15803D";
-        statusDiv.textContent = "✓ Connected to live Supabase PostgreSQL database. Realtime cloud sync is active.";
-      } else {
-        statusDiv.style.display = "none";
-      }
-    }
-
-    const modal = $("admin-supabase-modal");
-    if (modal) {
-      modal.classList.add("open");
-      document.body.style.overflow = "hidden";
-    }
-  };
-
-  window.closeSupabaseModal = function() {
-    const modal = $("admin-supabase-modal");
-    if (modal) {
-      modal.classList.remove("open");
-      document.body.style.overflow = "";
-    }
-  };
-
-  window.saveSupabaseConfig = async function(e) {
-    if (e) e.preventDefault();
-    const url = $("supabase-url-input") ? $("supabase-url-input").value.trim() : "";
-    const key = $("supabase-key-input") ? $("supabase-key-input").value.trim() : "";
-    const statusDiv = $("supabase-conn-status");
-
-    if (!url || !key) {
-      alert("Please provide both Supabase Project URL and Anon API Key.");
-      return;
-    }
-
-    if (!window.supabase || !window.supabase.createClient) {
-      alert("Supabase SDK is still loading. Please check your internet connection.");
-      return;
-    }
-
-    try {
-      if (statusDiv) {
-        statusDiv.style.display = "block";
-        statusDiv.style.background = "#FEF3C7";
-        statusDiv.style.color = "#B45309";
-        statusDiv.textContent = "Testing connection to Supabase...";
-      }
-
-      const testClient = window.supabase.createClient(url, key);
-      const { error } = await testClient.from('students').select('id').limit(1);
-
-      if (error && error.code !== "PGRST116") {
-        throw new Error(error.message || "Failed to query students table. Ensure you ran the SQL schema in Supabase.");
-      }
-
-      localStorage.setItem(SUPABASE_URL_KEY, url);
-      localStorage.setItem(SUPABASE_KEY_KEY, key);
-      supabaseClient = testClient;
-      updateSupabasePill(true);
-
-      if (statusDiv) {
-        statusDiv.style.background = "#DCFCE7";
-        statusDiv.style.color = "#15803D";
-        statusDiv.textContent = "✓ Connection Successful! Supabase is now your primary cloud backend.";
-      }
-
-      setTimeout(() => {
-        closeSupabaseModal();
-        fetchQueriesFromSupabase();
-      }, 1200);
-
-    } catch (err) {
-      if (statusDiv) {
-        statusDiv.style.display = "block";
-        statusDiv.style.background = "#FEE2E2";
-        statusDiv.style.color = "#B91C1C";
-        statusDiv.textContent = "Connection Error: " + (err.message || err);
-      }
-    }
-  };
-
-  window.disconnectSupabase = function() {
-    if (!confirm("Disconnect Supabase cloud? The system will revert to local browser storage.")) return;
-    localStorage.removeItem(SUPABASE_URL_KEY);
-    localStorage.removeItem(SUPABASE_KEY_KEY);
-    supabaseClient = null;
-    updateSupabasePill(false);
-    closeSupabaseModal();
-    renderAdminDashboard();
-  };
-
-  window.syncLocalToSupabase = async function() {
-    if (!supabaseClient) {
-      alert("Please connect to Supabase first before syncing.");
-      return;
-    }
-    const list = getQueriesFromStorage();
-    if (!list.length) {
-      alert("No local records to upload.");
-      return;
-    }
-
-    const btn = $("btn-sync-supabase");
-    if (btn) btn.textContent = "Uploading...";
-
-    try {
-      let successCount = 0;
-      for (const item of list) {
-        await syncQueryToSupabase(item, "upsert");
-        successCount++;
-      }
-      alert(`Successfully uploaded ${successCount} student records to Supabase Cloud!`);
-    } catch (err) {
-      alert("Upload incomplete: " + err.message);
-    } finally {
-      if (btn) btn.textContent = "⬆️ Upload All Local Records to Cloud";
-    }
   };
 
   // =========================================================================
@@ -3703,9 +3450,6 @@
         if (!confirm(`Found ${records.length} records in this backup file. Restore and overwrite current data?`)) return;
 
         saveQueriesToStorage(records);
-        if (supabaseClient) {
-          records.forEach(r => syncQueryToSupabase(r, "upsert"));
-        }
         renderAdminDashboard();
         closeBackupModal();
         alert(`Restored ${records.length} student records successfully!`);
@@ -3849,7 +3593,10 @@
 
   // Initialize Entire Page
   function init() {
-    initSupabaseClient();
+    try {
+      localStorage.removeItem("park_supabase_url");
+      localStorage.removeItem("park_supabase_key");
+    } catch (e) {}
     renderNav();
     renderCourses();
     renderCountries();
