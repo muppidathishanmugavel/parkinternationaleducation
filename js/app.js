@@ -64,7 +64,7 @@
     { id: "universities", en: "Universities" },
     { id: "gallery", en: "Gallery" },
     { id: "process", en: "Admission" },
-    { id: "branches", en: "Branches" },
+    { id: "contact", en: "Contact" },
     { id: "apply", en: "Apply" }
   ];
 
@@ -1215,7 +1215,7 @@
     }
   ];
 
-  const BRANCHES = [
+  let BRANCHES = [
     {
       city: "Tirunelveli",
       type: "Head Office",
@@ -1289,6 +1289,14 @@
       contact: "Call 81100 87722 for consultation & visiting hours."
     }
   ];
+
+  const ORIGINAL_BRANCHES = JSON.parse(JSON.stringify(BRANCHES));
+  const DEFAULT_CONTACT_INFO = {
+    phone1: "81100 87722",
+    phone2: "88077 44900",
+    email: "admissions@parkabroad.com",
+    hours: "Mon - Sat: 9:30 AM – 6:30 PM"
+  };
 
   // Render Navigation Links
   function renderNav() {
@@ -1480,7 +1488,8 @@
   // View Routing (SPA Hash Router)
   function handleRouting() {
     let hash = (location.hash || "#home").replace("#", "").trim().toLowerCase();
-    const validViews = ["home", "about", "courses", "services", "countries", "universities", "gallery", "process", "branches", "apply", "admin"];
+    if (hash === "branches") hash = "contact";
+    const validViews = ["home", "about", "courses", "services", "countries", "universities", "gallery", "process", "contact", "apply", "admin"];
     if (!validViews.includes(hash)) {
       hash = "home";
     }
@@ -2464,7 +2473,9 @@
         remarks: ""
       });
 
-      const whatsappUrl = `https://wa.me/918807744900?text=${encodeURIComponent(messageText)}`;
+      const activeContact = getEffectiveContactInfo();
+      const waTarget = formatPhoneForWhatsApp(activeContact.phone2 || activeContact.phone1);
+      const whatsappUrl = `https://wa.me/${waTarget}?text=${encodeURIComponent(messageText)}`;
       window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     });
   }
@@ -2658,7 +2669,9 @@
           remarks: ""
         });
 
-        const waUrl = `https://wa.me/918110087722?text=${encodeURIComponent(waText)}`;
+        const activeContact = getEffectiveContactInfo();
+        const waTarget = formatPhoneForWhatsApp(activeContact.phone1 || activeContact.phone2);
+        const waUrl = `https://wa.me/${waTarget}?text=${encodeURIComponent(waText)}`;
         window.open(waUrl, "_blank", "noopener,noreferrer");
 
         // Render success view inside modal without destroying the form
@@ -3490,8 +3503,10 @@
       studentCount: list.length,
       records: list,
       cms: {
+        usdToInrRate: cmsState.usdToInrRate || null,
         uniOverrides: cmsState.uniOverrides || {},
-        galleryItems: cmsState.galleryItems || []
+        galleryItems: cmsState.galleryItems || [],
+        contactSettings: cmsState.contactSettings || null
       }
     };
     const jsonStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupObj, null, 2));
@@ -3527,13 +3542,16 @@
           renderAdminDashboard();
         }
         if (incomingCms) {
+          cmsState.usdToInrRate = incomingCms.usdToInrRate ? Number(incomingCms.usdToInrRate) : null;
           cmsState.uniOverrides = incomingCms.uniOverrides || {};
           cmsState.galleryItems = Array.isArray(incomingCms.galleryItems) ? incomingCms.galleryItems : [];
-          await saveCMSState();
+          cmsState.contactSettings = incomingCms.contactSettings || null;
           applyCMSOverrides();
           renderGalleryPage();
           renderAdminUniversitiesTab();
           renderAdminGalleryTab();
+          renderAdminContactTab();
+          await saveCMSState();
         }
 
         closeBackupModal();
@@ -3686,8 +3704,10 @@
   const CMS_STORAGE_FALLBACK_KEY = "park_cms_text_overrides_v1";
 
   let cmsState = {
+    usdToInrRate: null,
     uniOverrides: {},
-    galleryItems: []
+    galleryItems: [],
+    contactSettings: null
   };
 
   let activeAdminMainTab = "crm";
@@ -3725,19 +3745,33 @@
         reject(new Error("IndexedDB unavailable"));
         return;
       }
-      const req = indexedDB.open(CMS_DB_NAME, 1);
-      req.onupgradeneeded = function(evt) {
-        const db = evt.target.result;
-        if (!db.objectStoreNames.contains(CMS_STORE_NAME)) {
-          db.createObjectStore(CMS_STORE_NAME);
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error("IndexedDB timeout"));
         }
-      };
-      req.onsuccess = function(evt) {
-        resolve(evt.target.result);
-      };
-      req.onerror = function(evt) {
-        reject(evt.target.error || new Error("Failed to open IndexedDB"));
-      };
+      }, 1200);
+      try {
+        const req = indexedDB.open(CMS_DB_NAME, 1);
+        req.onupgradeneeded = function(evt) {
+          const db = evt.target.result;
+          if (!db.objectStoreNames.contains(CMS_STORE_NAME)) {
+            db.createObjectStore(CMS_STORE_NAME);
+          }
+        };
+        req.onsuccess = function(evt) {
+          clearTimeout(timer);
+          if (!settled) { settled = true; resolve(evt.target.result); }
+        };
+        req.onerror = function(evt) {
+          clearTimeout(timer);
+          if (!settled) { settled = true; reject(evt.target.error || new Error("Failed to open IndexedDB")); }
+        };
+      } catch (e) {
+        clearTimeout(timer);
+        if (!settled) { settled = true; reject(e); }
+      }
     });
   }
 
@@ -3779,12 +3813,16 @@
         delete copy.imageUrl;
         if (Object.keys(copy).length > 0) textOnly[id] = copy;
       });
-      localStorage.setItem(CMS_STORAGE_FALLBACK_KEY, JSON.stringify(textOnly));
+      localStorage.setItem(CMS_STORAGE_FALLBACK_KEY, JSON.stringify({
+        usdToInrRate: cmsState.usdToInrRate || null,
+        uniOverrides: textOnly,
+        contactSettings: cmsState.contactSettings || null
+      }));
     } catch (e) {}
   }
 
   async function loadCMSState() {
-    let loaded = { uniOverrides: {}, galleryItems: [] };
+    let loaded = { usdToInrRate: null, uniOverrides: {}, galleryItems: [], contactSettings: null };
 
     // 1. Try loading published static baseline data/site-cms.json (if hosted on HTTP/HTTPS)
     try {
@@ -3793,8 +3831,10 @@
         if (resp.ok) {
           const pubJson = await resp.json();
           if (pubJson && typeof pubJson === "object") {
+            if (pubJson.usdToInrRate) loaded.usdToInrRate = Number(pubJson.usdToInrRate);
             loaded.uniOverrides = pubJson.uniOverrides || {};
             loaded.galleryItems = Array.isArray(pubJson.galleryItems) ? pubJson.galleryItems : [];
+            if (pubJson.contactSettings) loaded.contactSettings = pubJson.contactSettings;
           }
         }
       }
@@ -3804,6 +3844,9 @@
     try {
       const idbData = await idbGetCMS();
       if (idbData && typeof idbData === "object") {
+        if (idbData.usdToInrRate !== undefined && idbData.usdToInrRate !== null) {
+          loaded.usdToInrRate = Number(idbData.usdToInrRate) || null;
+        }
         if (idbData.uniOverrides && Object.keys(idbData.uniOverrides).length > 0) {
           loaded.uniOverrides = { ...loaded.uniOverrides, ...idbData.uniOverrides };
         }
@@ -3814,13 +3857,23 @@
           idbData.galleryItems.forEach(g => map.set(g.id, g));
           loaded.galleryItems = Array.from(map.values());
         }
+        if (idbData.contactSettings) {
+          loaded.contactSettings = idbData.contactSettings;
+        }
       }
     } catch (err) {
-      // Fallback to localStorage fee overrides
+      // Fallback to localStorage fee & contact overrides
       try {
         const raw = localStorage.getItem(CMS_STORAGE_FALLBACK_KEY);
         if (raw) {
-          loaded.uniOverrides = { ...loaded.uniOverrides, ...JSON.parse(raw) };
+          const parsedFallback = JSON.parse(raw);
+          if (parsedFallback && (parsedFallback.uniOverrides || parsedFallback.contactSettings)) {
+            if (parsedFallback.usdToInrRate) loaded.usdToInrRate = Number(parsedFallback.usdToInrRate);
+            if (parsedFallback.uniOverrides) loaded.uniOverrides = { ...loaded.uniOverrides, ...parsedFallback.uniOverrides };
+            if (parsedFallback.contactSettings) loaded.contactSettings = parsedFallback.contactSettings;
+          } else {
+            loaded.uniOverrides = { ...loaded.uniOverrides, ...parsedFallback };
+          }
         }
       } catch (e) {}
     }
@@ -3830,7 +3883,93 @@
     renderGalleryPage();
   }
 
+  function getEffectiveUsdInrRate() {
+    return (cmsState.usdToInrRate && Number(cmsState.usdToInrRate) > 0) ? Number(cmsState.usdToInrRate) : 84;
+  }
+
+  function formatUsdToApproxInr(usdAmount, rate) {
+    const inr = Math.round((Number(usdAmount) || 0) * rate);
+    return `₹${inr.toLocaleString("en-IN")} / year`;
+  }
+
+  function getEffectiveContactInfo() {
+    const g = (cmsState.contactSettings && cmsState.contactSettings.global) ? cmsState.contactSettings.global : {};
+    return {
+      phone1: (g.phone1 && g.phone1.trim()) ? g.phone1.trim() : DEFAULT_CONTACT_INFO.phone1,
+      phone2: (g.phone2 && g.phone2.trim()) ? g.phone2.trim() : DEFAULT_CONTACT_INFO.phone2,
+      email: (g.email && g.email.trim()) ? g.email.trim() : DEFAULT_CONTACT_INFO.email,
+      hours: (g.hours && g.hours.trim()) ? g.hours.trim() : DEFAULT_CONTACT_INFO.hours
+    };
+  }
+
+  function formatPhoneForTel(numStr) {
+    const digits = String(numStr || "").replace(/\D/g, "");
+    if (digits.length === 10) return "+91" + digits;
+    if (digits.startsWith("91") && digits.length === 12) return "+" + digits;
+    return "+" + (digits || "918110087722");
+  }
+
+  function formatPhoneForWhatsApp(numStr) {
+    const digits = String(numStr || "").replace(/\D/g, "");
+    if (digits.length === 10) return "91" + digits;
+    return digits || "918110087722";
+  }
+
+  function applyContactSettingsToSite() {
+    const cs = cmsState.contactSettings || {};
+    if (Array.isArray(cs.branches) && cs.branches.length > 0) {
+      BRANCHES = JSON.parse(JSON.stringify(cs.branches));
+    } else {
+      BRANCHES = JSON.parse(JSON.stringify(ORIGINAL_BRANCHES));
+    }
+    renderBranches();
+
+    const info = getEffectiveContactInfo();
+    const tel1 = formatPhoneForTel(info.phone1);
+    const tel2 = formatPhoneForTel(info.phone2);
+    const wa1 = formatPhoneForWhatsApp(info.phone1);
+    const wa2 = formatPhoneForWhatsApp(info.phone2);
+
+    if ($("topbar-phone1")) $("topbar-phone1").textContent = info.phone1;
+    if ($("topbar-phone1-link")) $("topbar-phone1-link").href = `tel:${tel1}`;
+    if ($("topbar-phone2")) $("topbar-phone2").textContent = info.phone2;
+    if ($("topbar-phone2-link")) $("topbar-phone2-link").href = `tel:${tel2}`;
+    if ($("topbar-email")) $("topbar-email").textContent = info.email;
+    if ($("topbar-email-link")) $("topbar-email-link").href = `mailto:${info.email}`;
+
+    if ($("contact-desk-phone")) $("contact-desk-phone").innerHTML = `<strong>Phone:</strong> ${info.phone1} / ${info.phone2}`;
+    if ($("contact-desk-email")) $("contact-desk-email").innerHTML = `<strong>Email:</strong> ${info.email}`;
+    if ($("contact-desk-hours")) $("contact-desk-hours").innerHTML = `<strong>Hours:</strong> ${info.hours}`;
+
+    if ($("footer-phone1")) { $("footer-phone1").textContent = info.phone1; $("footer-phone1").href = `tel:${tel1}`; }
+    if ($("footer-phone2")) { $("footer-phone2").textContent = info.phone2; $("footer-phone2").href = `tel:${tel2}`; }
+    if ($("footer-email")) { $("footer-email").textContent = info.email; $("footer-email").href = `mailto:${info.email}`; }
+    if ($("footer-hours")) $("footer-hours").innerHTML = `${info.hours}<br>(Sunday by prior appointment)`;
+
+    const ho = BRANCHES.find(b => b.isHead || b.type === "Head Office" || /tirunelveli/i.test(b.city));
+    const madurai = BRANCHES.find(b => /madurai/i.test(b.city));
+    if ($("footer-ho-address") && ho) $("footer-ho-address").textContent = ho.address;
+    if ($("footer-madurai-address") && madurai) $("footer-madurai-address").textContent = madurai.address;
+
+    const regionalNames = BRANCHES.filter(b => b !== ho && b !== madurai).map(b => b.city);
+    if ($("footer-branches-summary") && regionalNames.length) {
+      $("footer-branches-summary").textContent = regionalNames.join(" · ");
+    }
+
+    // Update other helpline links on the website to reflect updated numbers
+    document.querySelectorAll('a[href^="tel:+918110087722"], a[href^="tel:+918807744900"]').forEach(a => {
+      if (a.id === "topbar-phone1-link" || a.id === "topbar-phone2-link" || a.id === "footer-phone1" || a.id === "footer-phone2") return;
+      if (a.href.includes("8807744900")) a.href = `tel:${tel2}`;
+      else a.href = `tel:${tel1}`;
+    });
+    document.querySelectorAll('a[href*="wa.me/918110087722"], a[href*="wa.me/918807744900"]').forEach(a => {
+      a.href = a.href.replace("918110087722", wa1).replace("918807744900", wa2);
+    });
+  }
+
   function applyCMSOverrides() {
+    const activeRate = (cmsState.usdToInrRate && Number(cmsState.usdToInrRate) > 0) ? Number(cmsState.usdToInrRate) : null;
+
     Object.keys(UNIVERSITIES_DATA).forEach(countryKey => {
       const origList = ORIGINAL_UNIVERSITIES_DATA[countryKey] || [];
       UNIVERSITIES_DATA[countryKey] = origList.map(origUni => {
@@ -3846,12 +3985,34 @@
             clone.feeSchedule = JSON.parse(JSON.stringify(ov.feeSchedule));
           }
         }
+
+        // Apply global USD -> INR exchange rate consistently across all universities
+        if (activeRate && !(ov && ov.customInrLock)) {
+          clone.approxAnnualINR = formatUsdToApproxInr(clone.totalAnnualUSD, activeRate);
+          if (Array.isArray(clone.feeSchedule)) {
+            clone.feeSchedule = clone.feeSchedule.map(row => {
+              if (!row || typeof row.total !== "string") return row;
+              const usdMatch = row.total.match(/\$([\d,]+)/);
+              if (usdMatch && row.total.includes("₹")) {
+                const usdNum = Number(usdMatch[1].replace(/,/g, ""));
+                if (usdNum > 0) {
+                  const rowInr = Math.round(usdNum * activeRate);
+                  const cleanUsdPart = row.total.split("(")[0].trim();
+                  return { ...row, total: `${cleanUsdPart} (₹${rowInr.toLocaleString("en-IN")})` };
+                }
+              }
+              return row;
+            });
+          }
+        }
+
         return clone;
       });
     });
 
     renderUniversities();
     renderComparisonTable();
+    applyContactSettingsToSite();
   }
 
   function findUniversityById(uniId) {
@@ -3867,8 +4028,10 @@
     const payload = {
       agency: "PARK International Education",
       updatedAt: new Date().toISOString(),
+      usdToInrRate: cmsState.usdToInrRate || null,
       uniOverrides: cmsState.uniOverrides || {},
-      galleryItems: cmsState.galleryItems || []
+      galleryItems: cmsState.galleryItems || [],
+      contactSettings: cmsState.contactSettings || null
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -3882,19 +4045,21 @@
   };
 
   // =========================================================================
-  // ADMIN MAIN TABS CONTROLLER (CRM | UNIVERSITIES | GALLERY)
+  // ADMIN MAIN TABS CONTROLLER (CRM | UNIVERSITIES | GALLERY | CONTACT)
   // =========================================================================
   window.switchAdminMainTab = function(tabName) {
     activeAdminMainTab = tabName;
     const panels = {
       crm: $("admin-panel-crm"),
       universities: $("admin-panel-universities"),
-      gallery: $("admin-panel-gallery")
+      gallery: $("admin-panel-gallery"),
+      contact: $("admin-panel-contact")
     };
     const btns = {
       crm: $("admin-main-tab-crm"),
       universities: $("admin-main-tab-universities"),
-      gallery: $("admin-main-tab-gallery")
+      gallery: $("admin-main-tab-gallery"),
+      contact: $("admin-main-tab-contact")
     };
 
     Object.keys(panels).forEach(k => {
@@ -3904,14 +4069,206 @@
 
     if (tabName === "universities") renderAdminUniversitiesTab();
     if (tabName === "gallery") renderAdminGalleryTab();
+    if (tabName === "contact") renderAdminContactTab();
+  };
+
+  // =========================================================================
+  // ADMIN TAB 4: CONTACT NUMBERS, ADDRESSES & GOOGLE MAPS LOCATIONS MANAGER
+  // =========================================================================
+  window.renderAdminContactTab = function() {
+    const info = getEffectiveContactInfo();
+    if ($("admin-contact-phone1")) $("admin-contact-phone1").value = info.phone1;
+    if ($("admin-contact-phone2")) $("admin-contact-phone2").value = info.phone2;
+    if ($("admin-contact-email")) $("admin-contact-email").value = info.email;
+    if ($("admin-contact-hours")) $("admin-contact-hours").value = info.hours;
+
+    const countEl = $("admin-branches-count");
+    if (countEl) countEl.textContent = `${BRANCHES.length} office location${BRANCHES.length === 1 ? "" : "s"}`;
+
+    const grid = $("admin-branches-grid");
+    if (!grid) return;
+
+    grid.innerHTML = BRANCHES.map((b, idx) => `
+      <div class="admin-branch-card">
+        <div class="admin-branch-card-head">
+          <h4>${b.city}</h4>
+          <span class="branch-badge ${b.isHead || b.type === 'Head Office' ? 'head-office' : 'branch'}">${b.type}</span>
+        </div>
+        <p>${b.address}</p>
+        <div class="admin-branch-meta">📞 ${b.contact}</div>
+        ${b.mapUrl ? `<div class="admin-branch-meta" style="word-break:break-all;">🗺️ <a href="${b.mapUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--color-secondary); font-weight:600;">Google Maps Link</a></div>` : `<div class="admin-branch-meta">🗺️ No Google Maps link added yet</div>`}
+        <div class="admin-branch-actions">
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="openAdminBranchModal(${idx})">✏️ Edit Address / Phone / Map</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" style="color:#DC2626; border-color:#FECACA;" onclick="deleteAdminBranch(${idx})">🗑️ Delete</button>
+        </div>
+      </div>
+    `).join("");
+  };
+
+  window.saveGlobalContactSettings = async function(e) {
+    if (e) e.preventDefault();
+    const phone1 = ($("admin-contact-phone1") ? $("admin-contact-phone1").value.trim() : "") || DEFAULT_CONTACT_INFO.phone1;
+    const phone2 = ($("admin-contact-phone2") ? $("admin-contact-phone2").value.trim() : "") || DEFAULT_CONTACT_INFO.phone2;
+    const email = ($("admin-contact-email") ? $("admin-contact-email").value.trim() : "") || DEFAULT_CONTACT_INFO.email;
+    const hours = ($("admin-contact-hours") ? $("admin-contact-hours").value.trim() : "") || DEFAULT_CONTACT_INFO.hours;
+
+    if (!cmsState.contactSettings) cmsState.contactSettings = {};
+    cmsState.contactSettings.global = { phone1, phone2, email, hours };
+
+    applyCMSOverrides();
+    renderAdminContactTab();
+    await saveCMSState();
+    alert("Main mobile numbers, WhatsApp helpline, email & hours updated across the website!");
+  };
+
+  window.openAdminBranchModal = function(idx) {
+    const isEdit = (typeof idx === "number" && idx >= 0 && BRANCHES[idx]);
+    const b = isEdit ? BRANCHES[idx] : { city: "", type: "Branch Office", address: "", contact: "", mapUrl: "" };
+
+    if ($("branch-edit-idx")) $("branch-edit-idx").value = isEdit ? idx : -1;
+    if ($("branch-modal-title")) $("branch-modal-title").textContent = isEdit ? `📍 Edit ${b.city} Office` : "📍 Add New Office Location";
+    if ($("branch-edit-city")) $("branch-edit-city").value = b.city || "";
+    if ($("branch-edit-type")) $("branch-edit-type").value = b.type || "Branch Office";
+    if ($("branch-edit-address")) $("branch-edit-address").value = b.address || "";
+    if ($("branch-edit-contact")) $("branch-edit-contact").value = b.contact || "";
+    if ($("branch-edit-map")) $("branch-edit-map").value = b.mapUrl || "";
+
+    const modal = $("admin-branch-modal");
+    if (modal) {
+      modal.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+  };
+
+  window.closeAdminBranchModal = function() {
+    const modal = $("admin-branch-modal");
+    if (modal) {
+      modal.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+  };
+
+  window.saveAdminBranch = async function(e) {
+    if (e) e.preventDefault();
+    const idx = parseInt($("branch-edit-idx") ? $("branch-edit-idx").value : "-1", 10);
+    const city = $("branch-edit-city") ? $("branch-edit-city").value.trim() : "";
+    const type = $("branch-edit-type") ? $("branch-edit-type").value : "Branch Office";
+    const address = $("branch-edit-address") ? $("branch-edit-address").value.trim() : "";
+    const contact = $("branch-edit-contact") ? $("branch-edit-contact").value.trim() : "";
+    const mapUrl = $("branch-edit-map") ? $("branch-edit-map").value.trim() : "";
+
+    if (!city || !address || !contact) return;
+
+    const updatedObj = {
+      city,
+      type,
+      isHead: type === "Head Office",
+      address,
+      contact
+    };
+    if (mapUrl) updatedObj.mapUrl = mapUrl;
+
+    const currentList = JSON.parse(JSON.stringify(BRANCHES));
+    if (!isNaN(idx) && idx >= 0 && currentList[idx]) {
+      currentList[idx] = updatedObj;
+    } else {
+      currentList.push(updatedObj);
+    }
+
+    if (!cmsState.contactSettings) cmsState.contactSettings = {};
+    cmsState.contactSettings.branches = currentList;
+
+    applyCMSOverrides();
+    renderAdminContactTab();
+    closeAdminBranchModal();
+    await saveCMSState();
+    alert("Office address, mobile number & location saved!");
+  };
+
+  window.deleteAdminBranch = async function(idx) {
+    const target = BRANCHES[idx];
+    if (!target || !confirm(`Remove "${target.city}" office from the Contact page?`)) return;
+    const currentList = JSON.parse(JSON.stringify(BRANCHES));
+    currentList.splice(idx, 1);
+
+    if (!cmsState.contactSettings) cmsState.contactSettings = {};
+    cmsState.contactSettings.branches = currentList;
+
+    applyCMSOverrides();
+    renderAdminContactTab();
+    await saveCMSState();
+  };
+
+  window.resetContactSettingsToDefault = async function() {
+    if (!confirm("Reset all contact mobile numbers, email, addresses, and locations back to default?")) return;
+    cmsState.contactSettings = null;
+    applyCMSOverrides();
+    renderAdminContactTab();
+    await saveCMSState();
   };
 
   // =========================================================================
   // ADMIN TAB 2: UNIVERSITIES PHOTOS & YEARLY FEES MANAGER
   // =========================================================================
+  window.previewGlobalUsdInrRate = function() {
+    const input = $("admin-usd-inr-rate");
+    const hint = $("admin-fx-live-hint");
+    if (!input || !hint) return;
+    const rate = Number(input.value) || 84;
+    const sample = Math.round(4100 * rate).toLocaleString("en-IN");
+    hint.textContent = `Preview: $4,100/yr × ₹${rate} = ₹${sample} / year. Click "Apply to All Fees" to update every university.`;
+  };
+
+  window.applyGlobalUsdInrRate = async function() {
+    const input = $("admin-usd-inr-rate");
+    const rate = Number(input ? input.value : 0);
+    if (!rate || rate < 40 || rate > 250) {
+      alert("Please enter a valid USD to INR rate (e.g. 84, 85.5, 86).");
+      return;
+    }
+
+    cmsState.usdToInrRate = rate;
+    // Clear manual INR locks so every university reflects the new exchange rate consistently
+    if (cmsState.uniOverrides) {
+      Object.keys(cmsState.uniOverrides).forEach(id => {
+        if (cmsState.uniOverrides[id]) {
+          delete cmsState.uniOverrides[id].customInrLock;
+          delete cmsState.uniOverrides[id].approxAnnualINR;
+        }
+      });
+    }
+
+    applyCMSOverrides();
+    renderAdminUniversitiesTab();
+    await saveCMSState();
+    alert(`All universities' approx INR fees updated using 1 USD = ₹${rate}!`);
+  };
+
+  window.resetGlobalUsdInrRate = async function() {
+    if (!confirm("Reset global Dollar-to-Rupee rate and restore default INR fee labels?")) return;
+    cmsState.usdToInrRate = null;
+    if (cmsState.uniOverrides) {
+      Object.keys(cmsState.uniOverrides).forEach(id => {
+        if (cmsState.uniOverrides[id]) {
+          delete cmsState.uniOverrides[id].customInrLock;
+          delete cmsState.uniOverrides[id].approxAnnualINR;
+        }
+      });
+    }
+    applyCMSOverrides();
+    renderAdminUniversitiesTab();
+    await saveCMSState();
+  };
+
   window.renderAdminUniversitiesTab = function() {
     const grid = $("admin-uni-grid");
     if (!grid) return;
+
+    const rateInput = $("admin-usd-inr-rate");
+    if (rateInput) {
+      rateInput.value = getEffectiveUsdInrRate();
+      previewGlobalUsdInrRate();
+    }
 
     const searchVal = ($("admin-uni-search") ? $("admin-uni-search").value : "").trim().toLowerCase();
     const countryFilter = $("admin-uni-country-filter") ? $("admin-uni-country-filter").value : "ALL";
@@ -3982,9 +4339,9 @@
     if (!confirm("Remove the uploaded photo for this university?")) return;
     if (cmsState.uniOverrides && cmsState.uniOverrides[uniId]) {
       delete cmsState.uniOverrides[uniId].imageUrl;
-      await saveCMSState();
       applyCMSOverrides();
       renderAdminUniversitiesTab();
+      await saveCMSState();
     }
   };
 
@@ -4000,6 +4357,7 @@
     if ($("fee-edit-hostel")) $("fee-edit-hostel").value = uni.hostelFeeUSD || 0;
     if ($("fee-edit-total")) $("fee-edit-total").value = uni.totalAnnualUSD || ((Number(uni.tuitionFeeUSD) || 0) + (Number(uni.hostelFeeUSD) || 0));
     if ($("fee-edit-inr")) $("fee-edit-inr").value = uni.approxAnnualINR || "";
+    if ($("fee-edit-rate-hint")) $("fee-edit-rate-hint").textContent = `Active rate: 1 USD = ₹${getEffectiveUsdInrRate()}`;
 
     const rowsWrap = $("uni-fee-schedule-rows");
     if (rowsWrap) {
@@ -4046,10 +4404,20 @@
     const h = Number($("fee-edit-hostel") ? $("fee-edit-hostel").value : 0) || 0;
     const tot = t + h;
     if ($("fee-edit-total")) $("fee-edit-total").value = tot;
+    const rate = getEffectiveUsdInrRate();
     if ($("fee-edit-inr")) {
-      const approxInr = Math.round(tot * 84);
-      $("fee-edit-inr").value = `₹${approxInr.toLocaleString("en-IN")} / year`;
+      $("fee-edit-inr").value = formatUsdToApproxInr(tot, rate);
     }
+    if ($("fee-edit-rate-hint")) $("fee-edit-rate-hint").textContent = `Calculated at 1 USD = ₹${rate}`;
+  };
+
+  window.recalcUniFeeFromTotal = function() {
+    const tot = Number($("fee-edit-total") ? $("fee-edit-total").value : 0) || 0;
+    const rate = getEffectiveUsdInrRate();
+    if ($("fee-edit-inr")) {
+      $("fee-edit-inr").value = formatUsdToApproxInr(tot, rate);
+    }
+    if ($("fee-edit-rate-hint")) $("fee-edit-rate-hint").textContent = `Calculated at 1 USD = ₹${rate}`;
   };
 
   window.applyAnnualFeesToScheduleRows = function() {
@@ -4074,7 +4442,10 @@
     const tuitionFeeUSD = Number($("fee-edit-tuition") ? $("fee-edit-tuition").value : 0) || 0;
     const hostelFeeUSD = Number($("fee-edit-hostel") ? $("fee-edit-hostel").value : 0) || 0;
     const totalAnnualUSD = Number($("fee-edit-total") ? $("fee-edit-total").value : (tuitionFeeUSD + hostelFeeUSD)) || 0;
-    const approxAnnualINR = ($("fee-edit-inr") ? $("fee-edit-inr").value.trim() : "") || `₹${(totalAnnualUSD * 84).toLocaleString("en-IN")} / year`;
+    const rate = getEffectiveUsdInrRate();
+    const autoInr = formatUsdToApproxInr(totalAnnualUSD, rate);
+    const approxAnnualINR = ($("fee-edit-inr") ? $("fee-edit-inr").value.trim() : "") || autoInr;
+    const customInrLock = !!(cmsState.usdToInrRate && approxAnnualINR !== autoInr);
 
     const feeSchedule = [];
     document.querySelectorAll("#uni-fee-schedule-rows .uni-fee-sched-row[data-row-idx]").forEach(row => {
@@ -4092,13 +4463,14 @@
       hostelFeeUSD,
       totalAnnualUSD,
       approxAnnualINR,
+      customInrLock,
       feeSchedule
     };
 
-    await saveCMSState();
     applyCMSOverrides();
     renderAdminUniversitiesTab();
     closeUniFeeModal();
+    await saveCMSState();
     alert("University yearly tuition & hostel fees updated!");
   };
 
@@ -4111,9 +4483,9 @@
       if (keptPhoto) {
         cmsState.uniOverrides[uniId] = { imageUrl: keptPhoto };
       }
-      await saveCMSState();
       applyCMSOverrides();
       renderAdminUniversitiesTab();
+      await saveCMSState();
     }
     closeUniFeeModal();
   };
@@ -4460,10 +4832,10 @@
         ...(cmsState.uniOverrides[uniId] || {}),
         imageUrl: dataUrl
       };
-      await saveCMSState();
       applyCMSOverrides();
       renderAdminUniversitiesTab();
       closeImageStudio();
+      await saveCMSState();
       alert("University campus photo saved and applied!");
     } else {
       const title = ($("studio-gallery-title") ? $("studio-gallery-title").value.trim() : "") || "PARK Abroad Campus Photo";
@@ -4498,10 +4870,10 @@
         cmsState.galleryItems.unshift(itemObj);
       }
 
-      await saveCMSState();
       renderGalleryPage();
       renderAdminGalleryTab();
       closeImageStudio();
+      await saveCMSState();
       alert("Gallery photo saved and published to the Gallery page!");
     }
   };
@@ -4564,9 +4936,9 @@
   window.deleteGalleryPhoto = async function(id) {
     if (!confirm("Delete this photo from the Gallery?")) return;
     cmsState.galleryItems = (cmsState.galleryItems || []).filter(g => g.id !== id);
-    await saveCMSState();
     renderAdminGalleryTab();
     renderGalleryPage();
+    await saveCMSState();
   };
 
   window.filterGalleryCategory = function(cat) {

@@ -4387,6 +4387,133 @@ summary:focus-visible {
   display: block;
 }
 
+.admin-fx-bar {
+  background: #FEFCE8;
+  border: 1px solid #FDE68A;
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.admin-fx-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-fx-info span {
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.admin-fx-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* =========================================================================
+   ADMIN TAB 4: CONTACT NUMBERS, ADDRESSES & MAP LOCATIONS
+   ========================================================================= */
+.admin-contact-global-card {
+  background: #FFFFFF;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-contact-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+
+@media (max-width: 1024px) {
+  .admin-contact-form-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-contact-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-branches-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 1024px) {
+  .admin-branches-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-branches-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-branch-card {
+  background: #FFFFFF;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-branch-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-branch-card h4 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-primary);
+}
+
+.admin-branch-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-main);
+  line-height: 1.45;
+}
+
+.admin-branch-meta {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+.admin-branch-actions {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #F1F5F9;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+
+
 
 
 

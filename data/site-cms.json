@@ -1,6 +1,8 @@
 {
   "agency": "PARK International Education",
   "updatedAt": "2026-12-07T00:00:00.000Z",
+  "usdToInrRate": null,
   "uniOverrides": {},
-  "galleryItems": []
+  "galleryItems": [],
+  "contactSettings": null
 }
