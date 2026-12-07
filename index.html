@@ -1287,6 +1287,63 @@
     </section>
 
     <!-- ====================================================================
+         VIEW: GALLERY (Campus, Hostel, Clinical & Student Life Photos)
+         ==================================================================== -->
+    <section class="view" id="v-gallery" aria-labelledby="gallery-heading">
+      <div class="section">
+        <div class="container">
+          <div class="section-header text-center">
+            <div class="section-eyebrow">
+              CAMPUS, HOSTEL &amp; STUDENT LIFE
+            </div>
+            <h1 id="gallery-heading">
+              Photo Gallery
+            </h1>
+            <p class="section-desc">
+              Explore verified university campuses, clinical teaching hospitals, Indian mess hostels, student departures, and admissions seminars conducted by PARK International Education.
+            </p>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div class="gallery-filters-wrap" id="gallery-filter-tabs">
+            <button type="button" class="gallery-filter-btn active" data-cat="ALL" onclick="filterGalleryCategory('ALL')">All Photos</button>
+            <button type="button" class="gallery-filter-btn" data-cat="Campus &amp; Buildings" onclick="filterGalleryCategory('Campus &amp; Buildings')">Campus &amp; Buildings</button>
+            <button type="button" class="gallery-filter-btn" data-cat="Hostel &amp; Mess" onclick="filterGalleryCategory('Hostel &amp; Mess')">Hostel &amp; Mess</button>
+            <button type="button" class="gallery-filter-btn" data-cat="Clinical Hospitals" onclick="filterGalleryCategory('Clinical Hospitals')">Clinical Hospitals</button>
+            <button type="button" class="gallery-filter-btn" data-cat="Visas &amp; Departures" onclick="filterGalleryCategory('Visas &amp; Departures')">Visas &amp; Departures</button>
+            <button type="button" class="gallery-filter-btn" data-cat="Seminars &amp; Events" onclick="filterGalleryCategory('Seminars &amp; Events')">Seminars &amp; Events</button>
+          </div>
+
+          <div class="gallery-count-bar">
+            <span id="gallery-results-count">Loading gallery photos...</span>
+            <button type="button" class="btn btn-sm btn-whatsapp" onclick="openContextEnquiry('Gallery Enquiry', '', 'Uzbekistan', 'Interested in campus & hostel photos seen in gallery.')">
+              <span>Enquire on WhatsApp</span>
+            </button>
+          </div>
+
+          <!-- Dynamic Gallery Masonry/Grid -->
+          <div class="gallery-grid" id="public-gallery-grid">
+            <!-- Populated via js/app.js -->
+          </div>
+
+          <!-- Gallery Enquiry CTA Banner -->
+          <div class="gallery-cta-banner">
+            <div>
+              <h3>Want Campus Videos, Hostel Tour or Direct Fee Sheet?</h3>
+              <p>Connect with our Tirunelveli Head Office counsellors. Every enquiry is logged in our admissions desk and connected directly to WhatsApp.</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-whatsapp" onclick="openContextEnquiry('Gallery Enquiry', '', 'Uzbekistan', 'Requesting campus photos, hostel details, and written fee sheet.')">
+                <span>Quick Enquiry &amp; WhatsApp</span>
+              </button>
+              <a href="#apply" class="btn btn-outline-primary">Full Application Form</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
          VIEW: APPLY (Dedicated Application & Callback Page)
          ==================================================================== -->
     <section class="view" id="v-apply" aria-labelledby="apply-heading">
@@ -1409,8 +1466,8 @@
             <!-- Header bar -->
             <div class="admin-header-bar">
               <div>
-                <h1 class="admin-header-title">Admissions &amp; Queries CRM</h1>
-                <p class="admin-header-sub">PARK International Education · Student requirements, current stages, college fee verification &amp; counsellor follow-ups.</p>
+                <h1 class="admin-header-title">Admissions &amp; Website Manager</h1>
+                <p class="admin-header-sub">PARK International Education · Student CRM, University Photos &amp; Yearly Fees, and Gallery Manager.</p>
               </div>
               <div class="admin-header-actions" style="flex-wrap: wrap; gap: 8px;">
                 <button type="button" class="btn btn-sm btn-primary" onclick="openAdminAddModal()">
@@ -1421,8 +1478,8 @@
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   <span>Export to Excel</span>
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openBackupModal()" title="Download or restore full database backup">
-                  <span>💾 Backup / Restore</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openBackupModal()" title="Download or restore full database & publish site CMS file">
+                  <span>💾 Backup / Publish</span>
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearSampleQueries()" title="Remove demo/sample records and start clean">
                   <span>🗑️ Clear Demo Data</span>
@@ -1438,6 +1495,22 @@
                 </a>
               </div>
             </div>
+
+            <!-- Main Admin Section Tabs -->
+            <div class="admin-main-tabs" role="tablist">
+              <button type="button" class="admin-main-tab-btn active" id="admin-main-tab-crm" onclick="switchAdminMainTab('crm')">
+                <span>📋 Student CRM &amp; Fees</span>
+              </button>
+              <button type="button" class="admin-main-tab-btn" id="admin-main-tab-universities" onclick="switchAdminMainTab('universities')">
+                <span>🏛️ University Photos &amp; Yearly Fees</span>
+              </button>
+              <button type="button" class="admin-main-tab-btn" id="admin-main-tab-gallery" onclick="switchAdminMainTab('gallery')">
+                <span>🖼️ Gallery Manager</span>
+              </button>
+            </div>
+
+            <!-- TAB 1: STUDENT CRM PANEL -->
+            <div id="admin-panel-crm">
 
             <!-- KPI Cards Grid -->
             <div class="admin-kpi-grid">
@@ -1544,6 +1617,70 @@
                   <!-- Populated via JavaScript -->
                 </tbody>
               </table>
+            </div>
+            </div><!-- End #admin-panel-crm -->
+
+            <!-- TAB 2: UNIVERSITY PHOTOS & YEARLY FEES MANAGER -->
+            <div id="admin-panel-universities" style="display: none;">
+              <div class="admin-cms-notice">
+                <div>
+                  <strong class="admin-cms-notice-title">Manage University Photos &amp; Yearly Tuition / Hostel Fees</strong>
+                  <p>Upload or rotate campus photos and update Tuition Fees, Hostel Fees, and year-by-year fee tables. Changes update the live Universities page immediately on this browser; click <strong>Export Live Site Update</strong> to publish updates for all visitors.</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="exportSiteCMSFile()" style="white-space: nowrap;">
+                  <span>🌐 Export Live Site Update (site-cms.json)</span>
+                </button>
+              </div>
+
+              <div class="admin-filters-bar">
+                <input type="text" id="admin-uni-search" class="admin-search-input" placeholder="Search university by name or city..." oninput="renderAdminUniversitiesTab()">
+                <select id="admin-uni-country-filter" class="admin-filter-select" onchange="renderAdminUniversitiesTab()">
+                  <option value="ALL">All Countries</option>
+                  <option value="Uzbekistan">Uzbekistan</option>
+                  <option value="Philippines">Philippines</option>
+                  <option value="Mongolia">Mongolia</option>
+                  <option value="Kyrgyzstan">Kyrgyzstan</option>
+                  <option value="TimorLeste">Timor-Leste</option>
+                </select>
+              </div>
+
+              <div class="admin-uni-grid" id="admin-uni-grid">
+                <!-- Populated via JavaScript -->
+              </div>
+            </div>
+
+            <!-- TAB 3: GALLERY MANAGER -->
+            <div id="admin-panel-gallery" style="display: none;">
+              <div class="admin-cms-notice">
+                <div>
+                  <strong class="admin-cms-notice-title">Photo Gallery Manager (Custom Size &amp; Angle Editor)</strong>
+                  <p>Upload campus, hostel, hospital, or seminar photos in your exact needed size (16:9, 4:3, 1:1, 3:4 or custom px) and rotate/straighten the angle before publishing to the <a href="#gallery" style="color: var(--color-secondary); font-weight: 600;">Gallery Page</a>.</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-primary" onclick="openGalleryImageStudio()">
+                    <span>+ Upload Gallery Photo</span>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-primary" onclick="exportSiteCMSFile()">
+                    <span>🌐 Export Live Site Update</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="admin-filters-bar">
+                <select id="admin-gallery-cat-filter" class="admin-filter-select" onchange="renderAdminGalleryTab()">
+                  <option value="ALL">All Categories</option>
+                  <option value="Campus &amp; Buildings">Campus &amp; Buildings</option>
+                  <option value="Hostel &amp; Mess">Hostel &amp; Mess</option>
+                  <option value="Clinical Hospitals">Clinical Hospitals</option>
+                  <option value="Visas &amp; Departures">Visas &amp; Departures</option>
+                  <option value="Seminars &amp; Events">Seminars &amp; Events</option>
+                </select>
+                <div style="font-size: 13px; color: var(--color-text-muted); margin-left: auto;" id="admin-gallery-count">0 uploaded photos</div>
+              </div>
+
+              <div class="admin-gallery-grid" id="admin-gallery-grid">
+                <!-- Populated via JavaScript -->
+              </div>
             </div>
 
           </div>
@@ -1662,6 +1799,7 @@
           <li><a href="#services">Consultancy Services</a></li>
           <li><a href="#countries">MBBS Abroad Countries</a></li>
           <li><a href="#universities">Medical Universities Directory</a></li>
+          <li><a href="#gallery">Photo Gallery</a></li>
           <li><a href="#process">Admission Process</a></li>
           <li><a href="#branches">Branch Offices</a></li>
           <li><a href="#apply">Apply / Free Callback</a></li>
@@ -1795,6 +1933,8 @@
       </div>
 
       <form id="lead-popup-form" class="lead-modal-form" novalidate>
+        <input type="hidden" id="lead-source" value="Website Popup">
+        <input type="hidden" id="lead-uni-interest" value="">
         <div class="form-row">
           <div class="form-group">
             <label for="lead-name" class="form-label">Full Name *</label>
@@ -1868,6 +2008,7 @@
           <span>100% Confidential. Zero spam. Direct callback from Tirunelveli HO &amp; 8 branches.</span>
         </div>
       </form>
+      <div id="lead-success-container" style="display: none;"></div>
     </div>
   </div>
 
@@ -2130,22 +2271,29 @@
         </button>
       </div>
       <div style="font-size: 13.5px; color: var(--color-text-muted); margin-bottom: 18px; line-height: 1.5;">
-        Save offline backup copies of your student records and college fees so you never lose data if a browser cache is cleared or computer crashes.
+        Save complete offline backups (Student CRM + University Photos/Fees + Gallery Photos), or export the <strong>site-cms.json</strong> file to publish your updated photos and yearly fees for all website visitors.
       </div>
       <div style="display: flex; flex-direction: column; gap: 14px;">
         <div style="padding: 16px; border: 1px solid var(--color-border); border-radius: 8px; background: #F8FAFC;">
-          <strong style="font-size: 14px; color: var(--color-primary); display: block; margin-bottom: 4px;">📥 1. Download Offline Backup (JSON)</strong>
-          <p style="font-size: 12.5px; color: var(--color-text-muted); margin-bottom: 10px;">Downloads a complete snapshot of all student files, fees, and notes to your computer.</p>
+          <strong style="font-size: 14px; color: var(--color-primary); display: block; margin-bottom: 4px;">📥 1. Download Full Backup (CRM + Photos + Fees)</strong>
+          <p style="font-size: 12.5px; color: var(--color-text-muted); margin-bottom: 10px;">Downloads a complete snapshot of all student files, fee ledgers, university photos/fees, and gallery photos.</p>
           <button type="button" class="btn btn-sm btn-primary" onclick="downloadJSONBackup()">
-            <span>Download Backup File</span>
+            <span>Download Full Backup (.json)</span>
           </button>
         </div>
         <div style="padding: 16px; border: 1px solid var(--color-border); border-radius: 8px; background: #F8FAFC;">
           <strong style="font-size: 14px; color: var(--color-primary); display: block; margin-bottom: 4px;">📤 2. Restore / Import Backup File</strong>
-          <p style="font-size: 12.5px; color: var(--color-text-muted); margin-bottom: 10px;">Select a previously downloaded `.json` backup file to restore all student data immediately.</p>
+          <p style="font-size: 12.5px; color: var(--color-text-muted); margin-bottom: 10px;">Select a previously downloaded `.json` backup file to restore student CRM and/or website photos &amp; fees immediately.</p>
           <input type="file" id="backup-file-input" accept=".json" style="display: none;" onchange="handleRestoreBackupFile(event)">
           <button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('backup-file-input').click()">
             <span>Choose Backup File to Restore...</span>
+          </button>
+        </div>
+        <div style="padding: 16px; border: 1px solid #BFDBFE; border-radius: 8px; background: #EFF6FF;">
+          <strong style="font-size: 14px; color: var(--color-primary); display: block; margin-bottom: 4px;">🌐 3. Publish Photos &amp; Fee Updates to Live Website</strong>
+          <p style="font-size: 12.5px; color: var(--color-text-muted); margin-bottom: 10px;">Downloads <code>site-cms.json</code> containing only your University Photos, Yearly Tuition/Hostel Fees, and Gallery Photos (without private student CRM data). Place it in your repo's <code>data/site-cms.json</code> folder to publish updates for all visitors on <strong>www.parkabroad.com</strong>.</p>
+          <button type="button" class="btn btn-sm btn-primary" onclick="exportSiteCMSFile()">
+            <span>Export site-cms.json</span>
           </button>
         </div>
       </div>
@@ -2183,6 +2331,235 @@
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
           <button type="button" class="btn btn-outline-secondary" onclick="closeChangePassModal()">Cancel</button>
           <button type="submit" class="btn btn-primary">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       GALLERY: PUBLIC PHOTO LIGHTBOX MODAL
+       ==================================================================== -->
+  <div class="admin-modal-backdrop" id="gallery-lightbox-modal" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div class="admin-modal-dialog" style="max-width: 820px; padding: 20px;">
+      <div class="admin-modal-header" style="margin-bottom: 12px; padding-bottom: 10px;">
+        <div>
+          <span class="gallery-lightbox-cat" id="lightbox-category">Campus</span>
+          <h3 class="admin-modal-title" id="lightbox-title" style="margin-top: 4px;">Photo Preview</h3>
+        </div>
+        <button type="button" class="lead-modal-close" onclick="closeGalleryLightbox()" aria-label="Close lightbox">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="gallery-lightbox-img-wrap">
+        <img id="lightbox-img" src="" alt="Gallery Photo">
+      </div>
+      <div class="gallery-lightbox-footer">
+        <div id="lightbox-meta" style="font-size: 13px; color: var(--color-text-muted);"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeGalleryLightbox()">Close</button>
+          <button type="button" class="btn btn-sm btn-whatsapp" id="lightbox-enquire-btn">
+            <span>Enquire &amp; Chat on WhatsApp</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       ADMIN: IMAGE STUDIO (UPLOAD, RESIZE, ASPECT RATIO & ANGLE EDITOR)
+       ==================================================================== -->
+  <div class="admin-modal-backdrop" id="admin-image-studio-modal" role="dialog" aria-modal="true" aria-labelledby="studio-modal-title">
+    <div class="admin-modal-dialog" style="max-width: 920px;">
+      <div class="admin-modal-header">
+        <div>
+          <h3 class="admin-modal-title" id="studio-modal-title">📷 Photo Uploader — Needed Size &amp; Angle Editor</h3>
+          <p style="font-size: 12.5px; color: var(--color-text-muted); margin: 2px 0 0 0;" id="studio-modal-sub">Adjust size, orientation angle, zoom, and framing before saving.</p>
+        </div>
+        <button type="button" class="lead-modal-close" onclick="closeImageStudio()" aria-label="Close image editor">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="studio-layout">
+        <!-- Left: Live Interactive Canvas Preview -->
+        <div class="studio-preview-col">
+          <div class="studio-file-bar">
+            <input type="file" id="studio-file-input" accept="image/*" style="display: none;" onchange="handleStudioFileSelect(event)">
+            <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('studio-file-input').click()">
+              <span>📁 Choose Photo from Device</span>
+            </button>
+            <span id="studio-output-dims" style="font-size: 12px; color: var(--color-text-muted); font-weight: 600;">1200 × 675 px (16:9)</span>
+          </div>
+
+          <div class="studio-canvas-wrap" id="studio-canvas-wrap">
+            <canvas id="studio-preview-canvas" width="800" height="450"></canvas>
+            <div class="studio-empty-hint" id="studio-empty-hint">
+              <div>📸 Select a photo above to adjust size &amp; angle</div>
+              <small>Tip: Drag directly on the photo to reposition it</small>
+            </div>
+          </div>
+
+          <!-- Quick Angle Buttons -->
+          <div class="studio-angle-bar">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="studioRotateBy(-90)" title="Rotate 90 degrees left">↺ -90°</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="studioRotateBy(90)" title="Rotate 90 degrees right">↻ +90°</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="studioToggleFlip()" title="Mirror horizontally">⇄ Flip</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="studioResetTransform()">Reset Framing</button>
+          </div>
+        </div>
+
+        <!-- Right: Size, Angle, Zoom & Metadata Controls -->
+        <div class="studio-controls-col">
+          <div class="studio-ctrl-group">
+            <label class="form-label">Needed Photo Size / Aspect Ratio</label>
+            <div class="studio-ratio-pills" id="studio-ratio-pills">
+              <button type="button" class="studio-pill active" data-ratio="16:9" onclick="setStudioRatio('16:9')">16:9 Wide</button>
+              <button type="button" class="studio-pill" data-ratio="4:3" onclick="setStudioRatio('4:3')">4:3 Campus</button>
+              <button type="button" class="studio-pill" data-ratio="1:1" onclick="setStudioRatio('1:1')">1:1 Square</button>
+              <button type="button" class="studio-pill" data-ratio="3:4" onclick="setStudioRatio('3:4')">3:4 Portrait</button>
+              <button type="button" class="studio-pill" data-ratio="custom" onclick="setStudioRatio('custom')">Custom px</button>
+            </div>
+            <div id="studio-custom-dims-row" class="form-row" style="display: none; margin-top: 8px;">
+              <div>
+                <label style="font-size:11px; color:var(--color-text-muted);">Width (px)</label>
+                <input type="number" id="studio-custom-w" class="form-control" value="1000" min="200" max="2000" oninput="renderStudioCanvas()">
+              </div>
+              <div>
+                <label style="font-size:11px; color:var(--color-text-muted);">Height (px)</label>
+                <input type="number" id="studio-custom-h" class="form-control" value="750" min="200" max="2000" oninput="renderStudioCanvas()">
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-ctrl-group">
+            <label class="form-label">Fit Mode</label>
+            <div class="studio-ratio-pills">
+              <button type="button" class="studio-pill active" id="studio-fit-cover" onclick="setStudioFitMode('cover')">Fill Frame (Crop)</button>
+              <button type="button" class="studio-pill" id="studio-fit-contain" onclick="setStudioFitMode('contain')">Fit Whole Photo</button>
+            </div>
+          </div>
+
+          <div class="studio-ctrl-group">
+            <div class="studio-slider-head">
+              <label class="form-label" style="margin:0;">Fine Angle / Straighten</label>
+              <span id="studio-angle-val">0°</span>
+            </div>
+            <input type="range" id="studio-angle-slider" min="-45" max="45" step="1" value="0" class="studio-range" oninput="updateStudioFromSliders()">
+          </div>
+
+          <div class="studio-ctrl-group">
+            <div class="studio-slider-head">
+              <label class="form-label" style="margin:0;">Zoom</label>
+              <span id="studio-zoom-val">1.00×</span>
+            </div>
+            <input type="range" id="studio-zoom-slider" min="0.5" max="3" step="0.05" value="1" class="studio-range" oninput="updateStudioFromSliders()">
+          </div>
+
+          <div class="studio-ctrl-group form-row" style="margin-bottom: 10px;">
+            <div>
+              <div class="studio-slider-head"><label style="font-size:11.5px; font-weight:600;">Move Left / Right</label></div>
+              <input type="range" id="studio-pan-x" min="-300" max="300" step="2" value="0" class="studio-range" oninput="updateStudioFromSliders()">
+            </div>
+            <div>
+              <div class="studio-slider-head"><label style="font-size:11.5px; font-weight:600;">Move Up / Down</label></div>
+              <input type="range" id="studio-pan-y" min="-300" max="300" step="2" value="0" class="studio-range" oninput="updateStudioFromSliders()">
+            </div>
+          </div>
+
+          <!-- Gallery-Only Extra Metadata Fields -->
+          <div id="studio-gallery-fields" style="display: none; border-top: 1px solid var(--color-border); padding-top: 12px; margin-top: 8px;">
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label class="form-label">Photo Title / Caption *</label>
+              <input type="text" id="studio-gallery-title" class="form-control" placeholder="e.g. Tashkent Medical Academy Campus">
+            </div>
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label class="form-label">Gallery Category</label>
+                <select id="studio-gallery-category" class="form-control">
+                  <option value="Campus &amp; Buildings">Campus &amp; Buildings</option>
+                  <option value="Hostel &amp; Mess">Hostel &amp; Mess</option>
+                  <option value="Clinical Hospitals">Clinical Hospitals</option>
+                  <option value="Visas &amp; Departures">Visas &amp; Departures</option>
+                  <option value="Seminars &amp; Events">Seminars &amp; Events</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label class="form-label">Display Width on Gallery</label>
+                <select id="studio-gallery-span" class="form-control">
+                  <option value="1">Standard Card</option>
+                  <option value="2">Wide Featured (2 Cols)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 6px;">
+              <label class="form-label">Linked University (for direct Enquire button)</label>
+              <select id="studio-gallery-uni" class="form-control">
+                <option value="">General PARK Abroad Gallery</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+            <button type="button" class="btn btn-outline-secondary" onclick="closeImageStudio()">Cancel</button>
+            <button type="button" class="btn btn-primary" id="studio-save-btn" onclick="saveStudioImage()">Save Photo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       ADMIN: EDIT UNIVERSITY YEARLY TUITION & HOSTEL FEES MODAL
+       ==================================================================== -->
+  <div class="admin-modal-backdrop" id="admin-uni-fee-modal" role="dialog" aria-modal="true" aria-labelledby="uni-fee-modal-title">
+    <div class="admin-modal-dialog" style="max-width: 720px;">
+      <div class="admin-modal-header">
+        <div>
+          <h3 class="admin-modal-title" id="uni-fee-modal-title">💲 Edit Yearly Tuition &amp; Hostel Fees</h3>
+          <p style="font-size: 12.5px; color: var(--color-text-muted); margin: 2px 0 0 0;" id="uni-fee-modal-sub">University Name</p>
+        </div>
+        <button type="button" class="lead-modal-close" onclick="closeUniFeeModal()" aria-label="Close fee editor">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="admin-uni-fee-form" onsubmit="saveUniFees(event)">
+        <input type="hidden" id="fee-edit-uni-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Annual Tuition Fee (USD) *</label>
+            <input type="number" id="fee-edit-tuition" class="form-control" min="0" step="50" required oninput="recalcUniFeeModal()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Annual Hostel Fee (USD) *</label>
+            <input type="number" id="fee-edit-hostel" class="form-control" min="0" step="50" required oninput="recalcUniFeeModal()">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Total Annual Estimate (USD) *</label>
+            <input type="number" id="fee-edit-total" class="form-control" min="0" step="50" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Approx Annual INR Text *</label>
+            <input type="text" id="fee-edit-inr" class="form-control" placeholder="e.g. ₹3,40,000 / year" required>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin: 10px 0 8px 0;">
+          <strong style="font-size: 13.5px; color: var(--color-primary);">Year-by-Year Written Fee Schedule (USD)</strong>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="applyAnnualFeesToScheduleRows()">Apply Tuition &amp; Hostel Above to All Years</button>
+        </div>
+
+        <div class="uni-fee-schedule-editor" id="uni-fee-schedule-rows">
+          <!-- Year rows populated via JS -->
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px;">
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetSingleUniFees()">Reset to Default</button>
+          <div style="display:flex; gap:10px;">
+            <button type="button" class="btn btn-outline-secondary" onclick="closeUniFeeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Updated Fees</button>
+          </div>
         </div>
       </form>
     </div>

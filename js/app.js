@@ -62,6 +62,7 @@
     { id: "services", en: "Services" },
     { id: "countries", en: "Countries" },
     { id: "universities", en: "Universities" },
+    { id: "gallery", en: "Gallery" },
     { id: "process", en: "Admission" },
     { id: "branches", en: "Branches" },
     { id: "apply", en: "Apply" }
@@ -189,8 +190,7 @@
     }
   ];
 
-  // 3b. Medical Universities Grouped Under Countries
-    // 3b. Medical Universities Grouped Under Countries (Active Verified List)
+  // 3b. Medical Universities Grouped Under Countries (Active Verified List)
   const UNIVERSITIES_DATA = {
     Uzbekistan: [
 {
@@ -1163,6 +1163,9 @@
     ]
   };
 
+  // Preserve original baseline snapshot for instant Reset to Default
+  const ORIGINAL_UNIVERSITIES_DATA = JSON.parse(JSON.stringify(UNIVERSITIES_DATA));
+
   // Education Consultancy Services (9 Core Services)
   const SERVICES = [
     {
@@ -1477,7 +1480,7 @@
   // View Routing (SPA Hash Router)
   function handleRouting() {
     let hash = (location.hash || "#home").replace("#", "").trim().toLowerCase();
-    const validViews = ["home", "about", "courses", "services", "countries", "universities", "process", "branches", "apply", "admin"];
+    const validViews = ["home", "about", "courses", "services", "countries", "universities", "gallery", "process", "branches", "apply", "admin"];
     if (!validViews.includes(hash)) {
       hash = "home";
     }
@@ -1502,6 +1505,10 @@
     // Handle Admin view authentication check
     if (hash === "admin") {
       checkAdminAuthState();
+    }
+
+    if (hash === "gallery" && typeof renderGalleryPage === "function") {
+      renderGalleryPage();
     }
 
     // Trigger number counter and scroll animations when entering views
@@ -2201,6 +2208,10 @@
 
     let bodyContent = ``;
 
+    if (uni.imageUrl) {
+      bodyContent += `<img src="${uni.imageUrl}" alt="${uni.name}" class="uni-modal-cover-img">`;
+    }
+
     if (uni.legacyNote) {
       bodyContent += `
         <div class="uni-modal-section-title">Institutional Overview &amp; Legacy</div>
@@ -2491,8 +2502,24 @@
     } catch (e) {}
   };
 
-  window.openLeadModal = function() {
+  window.openLeadModal = function(preservePreset) {
     const backdrop = $("lead-modal-backdrop");
+    const form = $("lead-popup-form");
+    const successBox = $("lead-success-container");
+    if (form) {
+      form.style.display = "flex";
+      if (!preservePreset) {
+        form.reset();
+        if ($("lead-source")) $("lead-source").value = "Website Popup";
+        if ($("lead-uni-interest")) $("lead-uni-interest").value = "";
+      }
+    }
+    if (successBox) {
+      successBox.style.display = "none";
+      successBox.innerHTML = "";
+    }
+    if ($("lead-error")) $("lead-error").style.display = "none";
+
     if (backdrop) {
       backdrop.classList.add("open");
       document.body.style.overflow = "hidden";
@@ -2500,6 +2527,31 @@
         sessionStorage.setItem("park_lead_seen", "true");
       } catch (err) {}
     }
+  };
+
+  window.openContextEnquiry = function(sourceLabel, uniName, countryName, defaultMsg) {
+    const form = $("lead-popup-form");
+    if (form) form.reset();
+    if ($("lead-source")) $("lead-source").value = sourceLabel || "Website Enquiry";
+    if ($("lead-uni-interest")) $("lead-uni-interest").value = uniName || "";
+
+    const countrySel = $("lead-country");
+    if (countrySel && countryName) {
+      const normalized = countryName === "TimorLeste" ? "Timor-Leste" : countryName;
+      for (let i = 0; i < countrySel.options.length; i++) {
+        if (countrySel.options[i].value.toLowerCase() === normalized.toLowerCase()) {
+          countrySel.selectedIndex = i;
+          break;
+        }
+      }
+    }
+
+    const msgEl = $("lead-message");
+    if (msgEl && defaultMsg) {
+      msgEl.value = defaultMsg;
+    }
+
+    openLeadModal(true);
   };
 
   window.closeLeadModal = function() {
@@ -2533,12 +2585,14 @@
       form.addEventListener("submit", (e) => {
         e.preventDefault();
         const name = ($("lead-name") ? $("lead-name").value.trim() : "");
-        const phone = ($("lead-phone") ? $("lead-phone").value.trim().replace(/\D/g, "") : "");
+        const phone = ($("lead-phone") ? $("lead-phone").value.trim().replace(/\D/g, "").slice(-10) : "");
         const course = ($("lead-course") ? $("lead-course").value : "Medicine (MBBS)");
         const country = ($("lead-country") ? $("lead-country").value : "Uzbekistan");
         const email = ($("lead-email") ? $("lead-email").value.trim() : "");
         const city = ($("lead-city") ? $("lead-city").value.trim() : "");
         const msg = ($("lead-message") ? $("lead-message").value.trim() : "");
+        const leadSource = ($("lead-source") && $("lead-source").value) ? $("lead-source").value : "Website Popup";
+        const leadUni = ($("lead-uni-interest") && $("lead-uni-interest").value) ? $("lead-uni-interest").value : "";
         const errorEl = $("lead-error");
 
         if (!name || name.length < 2) {
@@ -2574,13 +2628,14 @@
 
         // Construct pre-filled WhatsApp message
         let waText = 
-          `*PARK ADMISSION REGISTRATION*\n\n` +
+          `*PARK ADMISSION REGISTRATION (${leadSource})*\n\n` +
           `• *Student Name:* ${name}\n` +
           `• *Mobile:* +91 ${phone}\n` +
           `• *Course Interested:* ${course}\n` +
-          `• *Preferred Destination:* ${country}\n` +
-          `• *Student Native/City:* ${city}\n`;
+          `• *Preferred Destination:* ${country}\n`;
 
+        if (leadUni) waText += `• *University / Campus:* ${leadUni}\n`;
+        waText += `• *Student Native/City:* ${city}\n`;
         if (email) waText += `• *Email:* ${email}\n`;
         if (msg) waText += `• *Questions/Notes:* ${msg}\n`;
 
@@ -2588,42 +2643,50 @@
 
         // Automatically store in Admin CRM
         addQueryToDatabase({
-          source: "Website Popup",
+          source: leadSource,
           name: name,
           phone: phone,
           email: email,
           course: course,
           country: country,
-          uni: "Needs guidance / to be assigned",
+          uni: leadUni || "Needs guidance / to be assigned",
           city: city,
           branch: "Tirunelveli Head Office",
           stage: "New Enquiry",
-          currentPosition: "Lead captured via popup; call scheduled within 24h",
+          currentPosition: `Lead captured via ${leadSource}; WhatsApp linked & call scheduled`,
           reqs: msg || "Requested direct callback and official written fee details.",
           remarks: ""
         });
 
-        // Render success view inside modal
-        form.innerHTML = `
-          <div class="lead-success-card">
-            <div class="lead-success-icon">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        const waUrl = `https://wa.me/918110087722?text=${encodeURIComponent(waText)}`;
+        window.open(waUrl, "_blank", "noopener,noreferrer");
+
+        // Render success view inside modal without destroying the form
+        const successBox = $("lead-success-container");
+        if (successBox) {
+          form.style.display = "none";
+          successBox.style.display = "block";
+          successBox.innerHTML = `
+            <div class="lead-success-card">
+              <div class="lead-success-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+              <h4 style="color: var(--color-primary); font-size: 20px; font-weight: 700; margin-bottom: 8px;">Registration Received!</h4>
+              <p style="color: var(--color-text-muted); font-size: 14px; margin-bottom: 20px; line-height: 1.5;">
+                Thank you, <strong>${name}</strong>. Your enquiry is logged in our admissions CRM and WhatsApp is connected for <strong>+91 ${phone}</strong>.
+              </p>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp" style="justify-content: center; padding: 12px 18px;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24M8.53 7.33c-.16 0-.35.06-.53.27-.19.21-.71.7-.71 1.7 0 1 .73 1.97.83 2.11.1.14 1.43 2.19 3.47 3.07.49.21.87.33 1.17.43.49.16.94.13 1.29.08.4-.06 1.22-.5 1.39-.98.17-.49.17-.9.12-.98-.05-.09-.19-.14-.4-.24s-1.22-.6-1.41-.67c-.19-.07-.33-.1-.47.1-.14.21-.55.7-.67.84-.12.14-.24.16-.45.05s-.89-.33-1.69-1.05c-.63-.56-1.05-1.26-1.17-1.47-.12-.21-.01-.33.09-.43.09-.09.21-.24.31-.36.1-.12.14-.21.21-.35.07-.14.03-.26-.02-.36s-.47-1.14-.65-1.56c-.17-.42-.35-.36-.48-.37l-.41-.01z"/></svg>
+                  <span>Open WhatsApp Chat</span>
+                </a>
+                <button type="button" class="btn btn-outline-secondary" onclick="closeLeadModal()" style="justify-content: center;">
+                  <span>Close Window</span>
+                </button>
+              </div>
             </div>
-            <h4 style="color: var(--color-primary); font-size: 20px; font-weight: 700; margin-bottom: 8px;">Registration Received!</h4>
-            <p style="color: var(--color-text-muted); font-size: 14px; margin-bottom: 20px; line-height: 1.5;">
-              Thank you, <strong>${name}</strong>. Our senior admission counsellor from the Tirunelveli Head Office will contact you on <strong>+91 ${phone}</strong> within 24 hours.
-            </p>
-            <div style="display: flex; flex-direction: column; gap: 10px;">
-              <a href="https://wa.me/918110087722?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp" style="justify-content: center; padding: 12px 18px;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24M8.53 7.33c-.16 0-.35.06-.53.27-.19.21-.71.7-.71 1.7 0 1 .73 1.97.83 2.11.1.14 1.43 2.19 3.47 3.07.49.21.87.33 1.17.43.49.16.94.13 1.29.08.4-.06 1.22-.5 1.39-.98.17-.49.17-.9.12-.98-.05-.09-.19-.14-.4-.24s-1.22-.6-1.41-.67c-.19-.07-.33-.1-.47.1-.14.21-.55.7-.67.84-.12.14-.24.16-.45.05s-.89-.33-1.69-1.05c-.63-.56-1.05-1.26-1.17-1.47-.12-.21-.01-.33.09-.43.09-.09.21-.24.31-.36.1-.12.14-.21.21-.35.07-.14.03-.26-.02-.36s-.47-1.14-.65-1.56c-.17-.42-.35-.36-.48-.37l-.41-.01z"/></svg>
-                <span>Connect Immediately on WhatsApp</span>
-              </a>
-              <button type="button" class="btn btn-outline-secondary" onclick="closeLeadModal()" style="justify-content: center;">
-                <span>Close Window</span>
-              </button>
-            </div>
-          </div>
-        `;
+          `;
+        }
       });
     }
   }
@@ -3422,15 +3485,19 @@
     const list = getQueriesFromStorage();
     const backupObj = {
       agency: "PARK International Education",
-      version: "2.0",
+      version: "3.0",
       exportedAt: new Date().toISOString(),
       studentCount: list.length,
-      records: list
+      records: list,
+      cms: {
+        uniOverrides: cmsState.uniOverrides || {},
+        galleryItems: cmsState.galleryItems || []
+      }
     };
     const jsonStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupObj, null, 2));
     const link = document.createElement("a");
     link.setAttribute("href", jsonStr);
-    link.setAttribute("download", `PARK_Education_Database_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+    link.setAttribute("download", `PARK_Education_Full_Backup_${new Date().toISOString().slice(0, 10)}.json`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -3441,20 +3508,40 @@
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = function(evt) {
+    reader.onload = async function(evt) {
       try {
         const parsed = JSON.parse(evt.target.result);
-        const records = Array.isArray(parsed) ? parsed : (parsed.records || parsed.students || []);
-        if (!Array.isArray(records)) throw new Error("Invalid format");
+        const records = Array.isArray(parsed) ? parsed : (parsed.records || parsed.students || null);
+        const incomingCms = parsed.cms || ((parsed.uniOverrides || parsed.galleryItems) ? parsed : null);
 
-        if (!confirm(`Found ${records.length} records in this backup file. Restore and overwrite current data?`)) return;
+        if (!records && !incomingCms) throw new Error("Invalid format");
 
-        saveQueriesToStorage(records);
-        renderAdminDashboard();
+        const msgParts = [];
+        if (Array.isArray(records)) msgParts.push(`${records.length} student records`);
+        if (incomingCms) msgParts.push(`university photos/fees & ${(incomingCms.galleryItems || []).length} gallery photos`);
+
+        if (!confirm(`Found ${msgParts.join(" + ")} in this file. Restore and apply?`)) return;
+
+        if (Array.isArray(records)) {
+          saveQueriesToStorage(records);
+          renderAdminDashboard();
+        }
+        if (incomingCms) {
+          cmsState.uniOverrides = incomingCms.uniOverrides || {};
+          cmsState.galleryItems = Array.isArray(incomingCms.galleryItems) ? incomingCms.galleryItems : [];
+          await saveCMSState();
+          applyCMSOverrides();
+          renderGalleryPage();
+          renderAdminUniversitiesTab();
+          renderAdminGalleryTab();
+        }
+
         closeBackupModal();
-        alert(`Restored ${records.length} student records successfully!`);
+        alert(`Restored ${msgParts.join(" and ")} successfully!`);
       } catch (err) {
         alert("Failed to parse backup file. Please provide a valid JSON backup from PARK Education.");
+      } finally {
+        e.target.value = "";
       }
     };
     reader.readAsText(file);
@@ -3591,6 +3678,997 @@
     document.body.removeChild(link);
   };
 
+  // =========================================================================
+  // WEBSITE CMS: UNIVERSITY PHOTOS, YEARLY FEES, GALLERY & IMAGE STUDIO
+  // =========================================================================
+  const CMS_DB_NAME = "park_cms_db_v1";
+  const CMS_STORE_NAME = "cms_store";
+  const CMS_STORAGE_FALLBACK_KEY = "park_cms_text_overrides_v1";
+
+  let cmsState = {
+    uniOverrides: {},
+    galleryItems: []
+  };
+
+  let activeAdminMainTab = "crm";
+  let currentGalleryCatFilter = "ALL";
+  let currentLightboxItem = null;
+
+  const INITIAL_GALLERY_ITEMS = [
+    {
+      id: "gal-default-1",
+      title: "1-on-1 Student & Parent Admission Counselling Desk",
+      category: "Seminars & Events",
+      aspectRatio: "16:9",
+      cardSpan: "1",
+      linkedUni: "",
+      linkedCountry: "Uzbekistan",
+      imageUrl: "assets/images/students-parents.jpg",
+      isBuiltIn: true
+    },
+    {
+      id: "gal-default-2",
+      title: "International Medical Clinical Hospital Rotations",
+      category: "Clinical Hospitals",
+      aspectRatio: "16:9",
+      cardSpan: "1",
+      linkedUni: "Tashkent Medical Academy",
+      linkedCountry: "Uzbekistan",
+      imageUrl: "assets/images/clinical-training.jpg",
+      isBuiltIn: true
+    }
+  ];
+
+  function openCMSDatabase() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error("IndexedDB unavailable"));
+        return;
+      }
+      const req = indexedDB.open(CMS_DB_NAME, 1);
+      req.onupgradeneeded = function(evt) {
+        const db = evt.target.result;
+        if (!db.objectStoreNames.contains(CMS_STORE_NAME)) {
+          db.createObjectStore(CMS_STORE_NAME);
+        }
+      };
+      req.onsuccess = function(evt) {
+        resolve(evt.target.result);
+      };
+      req.onerror = function(evt) {
+        reject(evt.target.error || new Error("Failed to open IndexedDB"));
+      };
+    });
+  }
+
+  async function idbGetCMS() {
+    const db = await openCMSDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(CMS_STORE_NAME, "readonly");
+      const store = tx.objectStore(CMS_STORE_NAME);
+      const req = store.get("cms_state");
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPutCMS(data) {
+    const db = await openCMSDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(CMS_STORE_NAME, "readwrite");
+      const store = tx.objectStore(CMS_STORE_NAME);
+      const req = store.put(data, "cms_state");
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveCMSState() {
+    try {
+      await idbPutCMS(cmsState);
+    } catch (err) {
+      console.warn("IndexedDB save warning:", err);
+    }
+    // Also persist lightweight fee overrides in localStorage as extra safety
+    try {
+      const textOnly = {};
+      Object.keys(cmsState.uniOverrides || {}).forEach(id => {
+        const ov = cmsState.uniOverrides[id];
+        if (!ov) return;
+        const copy = { ...ov };
+        delete copy.imageUrl;
+        if (Object.keys(copy).length > 0) textOnly[id] = copy;
+      });
+      localStorage.setItem(CMS_STORAGE_FALLBACK_KEY, JSON.stringify(textOnly));
+    } catch (e) {}
+  }
+
+  async function loadCMSState() {
+    let loaded = { uniOverrides: {}, galleryItems: [] };
+
+    // 1. Try loading published static baseline data/site-cms.json (if hosted on HTTP/HTTPS)
+    try {
+      if (window.location.protocol !== "file:") {
+        const resp = await fetch("data/site-cms.json?t=" + Date.now(), { cache: "no-store" });
+        if (resp.ok) {
+          const pubJson = await resp.json();
+          if (pubJson && typeof pubJson === "object") {
+            loaded.uniOverrides = pubJson.uniOverrides || {};
+            loaded.galleryItems = Array.isArray(pubJson.galleryItems) ? pubJson.galleryItems : [];
+          }
+        }
+      }
+    } catch (e) {}
+
+    // 2. Layer local IndexedDB browser uploads/edits on top
+    try {
+      const idbData = await idbGetCMS();
+      if (idbData && typeof idbData === "object") {
+        if (idbData.uniOverrides && Object.keys(idbData.uniOverrides).length > 0) {
+          loaded.uniOverrides = { ...loaded.uniOverrides, ...idbData.uniOverrides };
+        }
+        if (Array.isArray(idbData.galleryItems) && idbData.galleryItems.length > 0) {
+          // Merge by id so local gallery changes reflect cleanly
+          const map = new Map();
+          loaded.galleryItems.forEach(g => map.set(g.id, g));
+          idbData.galleryItems.forEach(g => map.set(g.id, g));
+          loaded.galleryItems = Array.from(map.values());
+        }
+      }
+    } catch (err) {
+      // Fallback to localStorage fee overrides
+      try {
+        const raw = localStorage.getItem(CMS_STORAGE_FALLBACK_KEY);
+        if (raw) {
+          loaded.uniOverrides = { ...loaded.uniOverrides, ...JSON.parse(raw) };
+        }
+      } catch (e) {}
+    }
+
+    cmsState = loaded;
+    applyCMSOverrides();
+    renderGalleryPage();
+  }
+
+  function applyCMSOverrides() {
+    Object.keys(UNIVERSITIES_DATA).forEach(countryKey => {
+      const origList = ORIGINAL_UNIVERSITIES_DATA[countryKey] || [];
+      UNIVERSITIES_DATA[countryKey] = origList.map(origUni => {
+        const clone = JSON.parse(JSON.stringify(origUni));
+        const ov = (cmsState.uniOverrides || {})[clone.id];
+        if (ov) {
+          if (ov.imageUrl) clone.imageUrl = ov.imageUrl;
+          if (ov.tuitionFeeUSD !== undefined) clone.tuitionFeeUSD = Number(ov.tuitionFeeUSD);
+          if (ov.hostelFeeUSD !== undefined) clone.hostelFeeUSD = Number(ov.hostelFeeUSD);
+          if (ov.totalAnnualUSD !== undefined) clone.totalAnnualUSD = Number(ov.totalAnnualUSD);
+          if (ov.approxAnnualINR) clone.approxAnnualINR = ov.approxAnnualINR;
+          if (Array.isArray(ov.feeSchedule) && ov.feeSchedule.length > 0) {
+            clone.feeSchedule = JSON.parse(JSON.stringify(ov.feeSchedule));
+          }
+        }
+        return clone;
+      });
+    });
+
+    renderUniversities();
+    renderComparisonTable();
+  }
+
+  function findUniversityById(uniId) {
+    for (const cKey of Object.keys(UNIVERSITIES_DATA)) {
+      const found = UNIVERSITIES_DATA[cKey].find(u => u.id === uniId);
+      if (found) return { uni: found, countryKey: cKey };
+    }
+    return null;
+  }
+
+  // Export live site JSON (for pushing photo & fee updates to GitHub/Vercel)
+  window.exportSiteCMSFile = function() {
+    const payload = {
+      agency: "PARK International Education",
+      updatedAt: new Date().toISOString(),
+      uniOverrides: cmsState.uniOverrides || {},
+      galleryItems: cmsState.galleryItems || []
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "site-cms.json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  // =========================================================================
+  // ADMIN MAIN TABS CONTROLLER (CRM | UNIVERSITIES | GALLERY)
+  // =========================================================================
+  window.switchAdminMainTab = function(tabName) {
+    activeAdminMainTab = tabName;
+    const panels = {
+      crm: $("admin-panel-crm"),
+      universities: $("admin-panel-universities"),
+      gallery: $("admin-panel-gallery")
+    };
+    const btns = {
+      crm: $("admin-main-tab-crm"),
+      universities: $("admin-main-tab-universities"),
+      gallery: $("admin-main-tab-gallery")
+    };
+
+    Object.keys(panels).forEach(k => {
+      if (panels[k]) panels[k].style.display = (k === tabName) ? "block" : "none";
+      if (btns[k]) btns[k].classList.toggle("active", k === tabName);
+    });
+
+    if (tabName === "universities") renderAdminUniversitiesTab();
+    if (tabName === "gallery") renderAdminGalleryTab();
+  };
+
+  // =========================================================================
+  // ADMIN TAB 2: UNIVERSITIES PHOTOS & YEARLY FEES MANAGER
+  // =========================================================================
+  window.renderAdminUniversitiesTab = function() {
+    const grid = $("admin-uni-grid");
+    if (!grid) return;
+
+    const searchVal = ($("admin-uni-search") ? $("admin-uni-search").value : "").trim().toLowerCase();
+    const countryFilter = $("admin-uni-country-filter") ? $("admin-uni-country-filter").value : "ALL";
+
+    let items = [];
+    Object.keys(UNIVERSITIES_DATA).forEach(cKey => {
+      if (countryFilter !== "ALL" && cKey !== countryFilter) return;
+      UNIVERSITIES_DATA[cKey].forEach(u => {
+        if (searchVal) {
+          const hay = `${u.name} ${u.city} ${u.country}`.toLowerCase();
+          if (!hay.includes(searchVal)) return;
+        }
+        items.push({ ...u, countryKey: cKey });
+      });
+    });
+
+    if (!items.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; background:#fff; border-radius:12px; border:1px solid var(--color-border);">No matching universities found.</div>`;
+      return;
+    }
+
+    grid.innerHTML = items.map(u => {
+      const ov = (cmsState.uniOverrides || {})[u.id] || {};
+      const hasCustomPhoto = !!ov.imageUrl;
+      const hasCustomFees = ov.tuitionFeeUSD !== undefined || ov.hostelFeeUSD !== undefined;
+      const photoSrc = u.imageUrl || "";
+
+      return `
+        <div class="admin-uni-card">
+          <div class="admin-uni-thumb">
+            ${photoSrc ? `<img src="${photoSrc}" alt="${u.name}">` : `
+              <div class="admin-uni-thumb-empty">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <span>No Campus Photo Uploaded</span>
+              </div>
+            `}
+            <span class="admin-uni-country-tag">${u.country}</span>
+            ${hasCustomPhoto || hasCustomFees ? `<span class="admin-uni-custom-badge">✓ Updated</span>` : ""}
+          </div>
+          <div class="admin-uni-body">
+            <h4>${u.name}</h4>
+            <div class="admin-uni-city">📍 ${u.city}, ${u.country}</div>
+
+            <div class="admin-uni-fee-summary">
+              <div><span>Annual Tuition:</span> <strong>$${Number(u.tuitionFeeUSD || 0).toLocaleString()}</strong></div>
+              <div><span>Annual Hostel:</span> <strong>$${Number(u.hostelFeeUSD || 0).toLocaleString()}</strong></div>
+              <div style="border-top:1px solid #E2E8F0; padding-top:4px; margin-top:2px;">
+                <span>Total / Year:</span> <strong style="color:var(--color-primary);">$${Number(u.totalAnnualUSD || 0).toLocaleString()} (${u.approxAnnualINR || ''})</strong>
+              </div>
+            </div>
+
+            <div class="admin-uni-actions">
+              <button type="button" class="btn btn-sm btn-primary" onclick="openUniPhotoStudio('${u.id}')">
+                <span>📷 ${hasCustomPhoto ? 'Change Photo' : 'Upload Photo'}</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="openUniFeeModal('${u.id}')">
+                <span>💲 Edit Fees</span>
+              </button>
+              ${hasCustomPhoto ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearUniPhoto('${u.id}')" title="Remove uploaded photo">Remove Photo</button>` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  };
+
+  window.clearUniPhoto = async function(uniId) {
+    if (!confirm("Remove the uploaded photo for this university?")) return;
+    if (cmsState.uniOverrides && cmsState.uniOverrides[uniId]) {
+      delete cmsState.uniOverrides[uniId].imageUrl;
+      await saveCMSState();
+      applyCMSOverrides();
+      renderAdminUniversitiesTab();
+    }
+  };
+
+  // Yearly Tuition & Hostel Fee Editor
+  window.openUniFeeModal = function(uniId) {
+    const found = findUniversityById(uniId);
+    if (!found) return;
+    const uni = found.uni;
+
+    if ($("fee-edit-uni-id")) $("fee-edit-uni-id").value = uni.id;
+    if ($("uni-fee-modal-sub")) $("uni-fee-modal-sub").textContent = `${uni.name} (${uni.city}, ${uni.country})`;
+    if ($("fee-edit-tuition")) $("fee-edit-tuition").value = uni.tuitionFeeUSD || 0;
+    if ($("fee-edit-hostel")) $("fee-edit-hostel").value = uni.hostelFeeUSD || 0;
+    if ($("fee-edit-total")) $("fee-edit-total").value = uni.totalAnnualUSD || ((Number(uni.tuitionFeeUSD) || 0) + (Number(uni.hostelFeeUSD) || 0));
+    if ($("fee-edit-inr")) $("fee-edit-inr").value = uni.approxAnnualINR || "";
+
+    const rowsWrap = $("uni-fee-schedule-rows");
+    if (rowsWrap) {
+      const sched = (uni.feeSchedule && uni.feeSchedule.length > 0) ? uni.feeSchedule : [
+        { year: "Year 1", tuition: "$" + (uni.tuitionFeeUSD || 0).toLocaleString(), hostel: "$" + (uni.hostelFeeUSD || 0).toLocaleString(), total: "$" + ((uni.tuitionFeeUSD || 0) + (uni.hostelFeeUSD || 0)).toLocaleString() },
+        { year: "Year 2", tuition: "$" + (uni.tuitionFeeUSD || 0).toLocaleString(), hostel: "$" + (uni.hostelFeeUSD || 0).toLocaleString(), total: "$" + ((uni.tuitionFeeUSD || 0) + (uni.hostelFeeUSD || 0)).toLocaleString() },
+        { year: "Year 3", tuition: "$" + (uni.tuitionFeeUSD || 0).toLocaleString(), hostel: "$" + (uni.hostelFeeUSD || 0).toLocaleString(), total: "$" + ((uni.tuitionFeeUSD || 0) + (uni.hostelFeeUSD || 0)).toLocaleString() },
+        { year: "Year 4", tuition: "$" + (uni.tuitionFeeUSD || 0).toLocaleString(), hostel: "$" + (uni.hostelFeeUSD || 0).toLocaleString(), total: "$" + ((uni.tuitionFeeUSD || 0) + (uni.hostelFeeUSD || 0)).toLocaleString() },
+        { year: "Year 5", tuition: "$" + (uni.tuitionFeeUSD || 0).toLocaleString(), hostel: "$" + (uni.hostelFeeUSD || 0).toLocaleString(), total: "$" + ((uni.tuitionFeeUSD || 0) + (uni.hostelFeeUSD || 0)).toLocaleString() },
+        { year: "Year 6", tuition: "$" + (uni.tuitionFeeUSD || 0).toLocaleString(), hostel: "$" + (uni.hostelFeeUSD || 0).toLocaleString(), total: "$" + ((uni.tuitionFeeUSD || 0) + (uni.hostelFeeUSD || 0)).toLocaleString() }
+      ];
+
+      rowsWrap.innerHTML = `
+        <div class="uni-fee-sched-row" style="font-size:11px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase;">
+          <span>Year Label</span><span>Tuition</span><span>Hostel</span><span>Total</span>
+        </div>
+      ` + sched.map((row, idx) => `
+        <div class="uni-fee-sched-row" data-row-idx="${idx}">
+          <input type="text" class="form-control sched-year" value="${String(row.year || '').replace(/"/g, '&quot;')}">
+          <input type="text" class="form-control sched-tuition" value="${String(row.tuition || '').replace(/"/g, '&quot;')}">
+          <input type="text" class="form-control sched-hostel" value="${String(row.hostel || '').replace(/"/g, '&quot;')}">
+          <input type="text" class="form-control sched-total" value="${String(row.total || '').replace(/"/g, '&quot;')}">
+        </div>
+      `).join("");
+    }
+
+    const modal = $("admin-uni-fee-modal");
+    if (modal) {
+      modal.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+  };
+
+  window.closeUniFeeModal = function() {
+    const modal = $("admin-uni-fee-modal");
+    if (modal) {
+      modal.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+  };
+
+  window.recalcUniFeeModal = function() {
+    const t = Number($("fee-edit-tuition") ? $("fee-edit-tuition").value : 0) || 0;
+    const h = Number($("fee-edit-hostel") ? $("fee-edit-hostel").value : 0) || 0;
+    const tot = t + h;
+    if ($("fee-edit-total")) $("fee-edit-total").value = tot;
+    if ($("fee-edit-inr")) {
+      const approxInr = Math.round(tot * 84);
+      $("fee-edit-inr").value = `₹${approxInr.toLocaleString("en-IN")} / year`;
+    }
+  };
+
+  window.applyAnnualFeesToScheduleRows = function() {
+    const t = Number($("fee-edit-tuition") ? $("fee-edit-tuition").value : 0) || 0;
+    const h = Number($("fee-edit-hostel") ? $("fee-edit-hostel").value : 0) || 0;
+    const tot = t + h;
+    const rows = document.querySelectorAll("#uni-fee-schedule-rows .uni-fee-sched-row[data-row-idx]");
+    rows.forEach(row => {
+      const yrText = (row.querySelector(".sched-year") ? row.querySelector(".sched-year").value : "").toLowerCase();
+      if (yrText.includes("total")) return;
+      if (row.querySelector(".sched-tuition")) row.querySelector(".sched-tuition").value = "$" + t.toLocaleString();
+      if (row.querySelector(".sched-hostel")) row.querySelector(".sched-hostel").value = "$" + h.toLocaleString();
+      if (row.querySelector(".sched-total")) row.querySelector(".sched-total").value = "$" + tot.toLocaleString();
+    });
+  };
+
+  window.saveUniFees = async function(e) {
+    if (e) e.preventDefault();
+    const uniId = $("fee-edit-uni-id") ? $("fee-edit-uni-id").value : "";
+    if (!uniId) return;
+
+    const tuitionFeeUSD = Number($("fee-edit-tuition") ? $("fee-edit-tuition").value : 0) || 0;
+    const hostelFeeUSD = Number($("fee-edit-hostel") ? $("fee-edit-hostel").value : 0) || 0;
+    const totalAnnualUSD = Number($("fee-edit-total") ? $("fee-edit-total").value : (tuitionFeeUSD + hostelFeeUSD)) || 0;
+    const approxAnnualINR = ($("fee-edit-inr") ? $("fee-edit-inr").value.trim() : "") || `₹${(totalAnnualUSD * 84).toLocaleString("en-IN")} / year`;
+
+    const feeSchedule = [];
+    document.querySelectorAll("#uni-fee-schedule-rows .uni-fee-sched-row[data-row-idx]").forEach(row => {
+      const year = row.querySelector(".sched-year") ? row.querySelector(".sched-year").value.trim() : "";
+      const tuition = row.querySelector(".sched-tuition") ? row.querySelector(".sched-tuition").value.trim() : "";
+      const hostel = row.querySelector(".sched-hostel") ? row.querySelector(".sched-hostel").value.trim() : "";
+      const total = row.querySelector(".sched-total") ? row.querySelector(".sched-total").value.trim() : "";
+      if (year) feeSchedule.push({ year, tuition, hostel, total });
+    });
+
+    if (!cmsState.uniOverrides) cmsState.uniOverrides = {};
+    cmsState.uniOverrides[uniId] = {
+      ...(cmsState.uniOverrides[uniId] || {}),
+      tuitionFeeUSD,
+      hostelFeeUSD,
+      totalAnnualUSD,
+      approxAnnualINR,
+      feeSchedule
+    };
+
+    await saveCMSState();
+    applyCMSOverrides();
+    renderAdminUniversitiesTab();
+    closeUniFeeModal();
+    alert("University yearly tuition & hostel fees updated!");
+  };
+
+  window.resetSingleUniFees = async function() {
+    const uniId = $("fee-edit-uni-id") ? $("fee-edit-uni-id").value : "";
+    if (!uniId || !confirm("Reset this university's fees back to original default values?")) return;
+    if (cmsState.uniOverrides && cmsState.uniOverrides[uniId]) {
+      const keptPhoto = cmsState.uniOverrides[uniId].imageUrl;
+      delete cmsState.uniOverrides[uniId];
+      if (keptPhoto) {
+        cmsState.uniOverrides[uniId] = { imageUrl: keptPhoto };
+      }
+      await saveCMSState();
+      applyCMSOverrides();
+      renderAdminUniversitiesTab();
+    }
+    closeUniFeeModal();
+  };
+
+  // =========================================================================
+  // IMAGE STUDIO: NEEDED SIZE & ANGLE EDITOR (UNIVERSITY & GALLERY)
+  // =========================================================================
+  let studioState = {
+    mode: "gallery", // "university" | "gallery"
+    targetId: "",    // uniId or existing gallery item id
+    imgObj: null,
+    ratio: "16:9",
+    fitMode: "cover",
+    rotate90: 0,
+    fineAngle: 0,
+    flipX: false,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    isDragging: false,
+    dragStartX: 0,
+    dragStartY: 0
+  };
+
+  function getStudioTargetDimensions() {
+    if (studioState.ratio === "custom") {
+      const cw = Math.max(200, Math.min(2000, Number($("studio-custom-w") ? $("studio-custom-w").value : 1000) || 1000));
+      const ch = Math.max(200, Math.min(2000, Number($("studio-custom-h") ? $("studio-custom-h").value : 750) || 750));
+      return { w: cw, h: ch, label: "Custom" };
+    }
+    switch (studioState.ratio) {
+      case "4:3": return { w: 1000, h: 750, label: "4:3" };
+      case "1:1": return { w: 900, h: 900, label: "1:1" };
+      case "3:4": return { w: 800, h: 1067, label: "3:4" };
+      case "16:9":
+      default: return { w: 1200, h: 675, label: "16:9" };
+    }
+  }
+
+  function populateStudioUniDropdown(selectedUniName) {
+    const sel = $("studio-gallery-uni");
+    if (!sel) return;
+    let html = `<option value="">General PARK Abroad Gallery</option>`;
+    Object.keys(UNIVERSITIES_DATA).forEach(cKey => {
+      const label = cKey === "TimorLeste" ? "Timor-Leste" : cKey;
+      html += `<optgroup label="${label}">`;
+      UNIVERSITIES_DATA[cKey].forEach(u => {
+        const isSel = selectedUniName === u.name ? "selected" : "";
+        html += `<option value="${u.name}" data-country="${cKey}" ${isSel}>${u.name}</option>`;
+      });
+      html += `</optgroup>`;
+    });
+    sel.innerHTML = html;
+  }
+
+  function openStudioModalCommon() {
+    const modal = $("admin-image-studio-modal");
+    if (modal) {
+      modal.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+    syncStudioControlsUI();
+    renderStudioCanvas();
+  }
+
+  window.openUniPhotoStudio = function(uniId) {
+    const found = findUniversityById(uniId);
+    if (!found) return;
+    const uni = found.uni;
+
+    studioState = {
+      ...studioState,
+      mode: "university",
+      targetId: uniId,
+      imgObj: null,
+      ratio: "16:9",
+      fitMode: "cover",
+      rotate90: 0,
+      fineAngle: 0,
+      flipX: false,
+      zoom: 1,
+      panX: 0,
+      panY: 0
+    };
+
+    if ($("studio-modal-title")) $("studio-modal-title").textContent = `📷 Upload Campus Photo — ${uni.name}`;
+    if ($("studio-modal-sub")) $("studio-modal-sub").textContent = "Recommended: 16:9 Wide. Adjust size, angle, and framing before saving.";
+    if ($("studio-gallery-fields")) $("studio-gallery-fields").style.display = "none";
+    if ($("studio-file-input")) $("studio-file-input").value = "";
+
+    if (uni.imageUrl) {
+      loadImageIntoStudio(uni.imageUrl);
+    }
+    openStudioModalCommon();
+  };
+
+  window.openGalleryImageStudio = function(existingId) {
+    const existing = existingId ? (cmsState.galleryItems || []).find(g => g.id === existingId) : null;
+
+    studioState = {
+      ...studioState,
+      mode: "gallery",
+      targetId: existing ? existing.id : "",
+      imgObj: null,
+      ratio: existing ? (existing.aspectRatio || "4:3") : "4:3",
+      fitMode: "cover",
+      rotate90: 0,
+      fineAngle: 0,
+      flipX: false,
+      zoom: 1,
+      panX: 0,
+      panY: 0
+    };
+
+    if ($("studio-modal-title")) $("studio-modal-title").textContent = existing ? "🖼️ Edit Gallery Photo Size & Angle" : "🖼️ Upload Gallery Photo (Size & Angle Editor)";
+    if ($("studio-modal-sub")) $("studio-modal-sub").textContent = "Choose needed photo size, straighten angle, rotate, and set caption.";
+    if ($("studio-gallery-fields")) $("studio-gallery-fields").style.display = "block";
+    if ($("studio-file-input")) $("studio-file-input").value = "";
+
+    if ($("studio-gallery-title")) $("studio-gallery-title").value = existing ? existing.title : "";
+    if ($("studio-gallery-category")) $("studio-gallery-category").value = existing ? existing.category : "Campus & Buildings";
+    if ($("studio-gallery-span")) $("studio-gallery-span").value = existing ? (existing.cardSpan || "1") : "1";
+    populateStudioUniDropdown(existing ? existing.linkedUni : "");
+
+    if (existing && existing.aspectRatio === "custom") {
+      if ($("studio-custom-w")) $("studio-custom-w").value = existing.customW || 1000;
+      if ($("studio-custom-h")) $("studio-custom-h").value = existing.customH || 750;
+    }
+
+    if (existing && existing.imageUrl) {
+      loadImageIntoStudio(existing.imageUrl);
+    }
+    openStudioModalCommon();
+  };
+
+  window.closeImageStudio = function() {
+    const modal = $("admin-image-studio-modal");
+    if (modal) {
+      modal.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+  };
+
+  function loadImageIntoStudio(src) {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function() {
+      studioState.imgObj = img;
+      renderStudioCanvas();
+    };
+    img.src = src;
+  }
+
+  window.handleStudioFileSelect = function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      studioState.rotate90 = 0;
+      studioState.fineAngle = 0;
+      studioState.flipX = false;
+      studioState.zoom = 1;
+      studioState.panX = 0;
+      studioState.panY = 0;
+      syncStudioControlsUI();
+      loadImageIntoStudio(evt.target.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  function syncStudioControlsUI() {
+    document.querySelectorAll("#studio-ratio-pills .studio-pill").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.ratio === studioState.ratio);
+    });
+    if ($("studio-custom-dims-row")) {
+      $("studio-custom-dims-row").style.display = (studioState.ratio === "custom") ? "grid" : "none";
+    }
+    if ($("studio-fit-cover")) $("studio-fit-cover").classList.toggle("active", studioState.fitMode === "cover");
+    if ($("studio-fit-contain")) $("studio-fit-contain").classList.toggle("active", studioState.fitMode === "contain");
+    if ($("studio-angle-slider")) $("studio-angle-slider").value = studioState.fineAngle;
+    if ($("studio-angle-val")) $("studio-angle-val").textContent = `${studioState.fineAngle}°`;
+    if ($("studio-zoom-slider")) $("studio-zoom-slider").value = studioState.zoom;
+    if ($("studio-zoom-val")) $("studio-zoom-val").textContent = `${Number(studioState.zoom).toFixed(2)}×`;
+    if ($("studio-pan-x")) $("studio-pan-x").value = studioState.panX;
+    if ($("studio-pan-y")) $("studio-pan-y").value = studioState.panY;
+  }
+
+  window.setStudioRatio = function(r) {
+    studioState.ratio = r;
+    syncStudioControlsUI();
+    renderStudioCanvas();
+  };
+
+  window.setStudioFitMode = function(mode) {
+    studioState.fitMode = mode;
+    syncStudioControlsUI();
+    renderStudioCanvas();
+  };
+
+  window.studioRotateBy = function(deg) {
+    studioState.rotate90 = (studioState.rotate90 + deg) % 360;
+    renderStudioCanvas();
+  };
+
+  window.studioToggleFlip = function() {
+    studioState.flipX = !studioState.flipX;
+    renderStudioCanvas();
+  };
+
+  window.studioResetTransform = function() {
+    studioState.rotate90 = 0;
+    studioState.fineAngle = 0;
+    studioState.flipX = false;
+    studioState.zoom = 1;
+    studioState.panX = 0;
+    studioState.panY = 0;
+    syncStudioControlsUI();
+    renderStudioCanvas();
+  };
+
+  window.updateStudioFromSliders = function() {
+    if ($("studio-angle-slider")) studioState.fineAngle = Number($("studio-angle-slider").value) || 0;
+    if ($("studio-zoom-slider")) studioState.zoom = Number($("studio-zoom-slider").value) || 1;
+    if ($("studio-pan-x")) studioState.panX = Number($("studio-pan-x").value) || 0;
+    if ($("studio-pan-y")) studioState.panY = Number($("studio-pan-y").value) || 0;
+    if ($("studio-angle-val")) $("studio-angle-val").textContent = `${studioState.fineAngle}°`;
+    if ($("studio-zoom-val")) $("studio-zoom-val").textContent = `${studioState.zoom.toFixed(2)}×`;
+    renderStudioCanvas();
+  };
+
+  window.renderStudioCanvas = function(targetCanvas, customWidth, customHeight) {
+    const dims = getStudioTargetDimensions();
+    const outW = customWidth || dims.w;
+    const outH = customHeight || dims.h;
+
+    if (!targetCanvas && $("studio-output-dims")) {
+      $("studio-output-dims").textContent = `${outW} × ${outH} px (${dims.label})`;
+    }
+
+    const canvas = targetCanvas || $("studio-preview-canvas");
+    if (!canvas) return;
+
+    // For live preview, keep canvas crisp at <= 720px max side; for final export use exact outW x outH
+    if (!targetCanvas) {
+      const previewScale = Math.min(1, 720 / Math.max(outW, outH));
+      canvas.width = Math.round(outW * previewScale);
+      canvas.height = Math.round(outH * previewScale);
+    } else {
+      canvas.width = outW;
+      canvas.height = outH;
+    }
+
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const hint = $("studio-empty-hint");
+    if (!studioState.imgObj) {
+      if (!targetCanvas && hint) hint.style.display = "flex";
+      return;
+    }
+    if (!targetCanvas && hint) hint.style.display = "none";
+
+    const img = studioState.imgObj;
+    const totalDeg = studioState.rotate90 + studioState.fineAngle;
+    const rad = (totalDeg * Math.PI) / 180;
+    const absRot = Math.abs(studioState.rotate90) % 180;
+    const effW = absRot === 90 ? img.height : img.width;
+    const effH = absRot === 90 ? img.width : img.height;
+
+    const baseScale = studioState.fitMode === "contain"
+      ? Math.min(canvas.width / effW, canvas.height / effH)
+      : Math.max(canvas.width / effW, canvas.height / effH);
+
+    const drawScale = baseScale * studioState.zoom;
+    const panScaleFactor = canvas.width / outW;
+
+    ctx.save();
+    ctx.translate(
+      canvas.width / 2 + studioState.panX * panScaleFactor,
+      canvas.height / 2 + studioState.panY * panScaleFactor
+    );
+    ctx.rotate(rad);
+    if (studioState.flipX) ctx.scale(-1, 1);
+    ctx.scale(drawScale, drawScale);
+    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+    ctx.restore();
+  };
+
+  function initStudioCanvasDrag() {
+    const canvas = $("studio-preview-canvas");
+    if (!canvas) return;
+
+    const onStart = (clientX, clientY) => {
+      if (!studioState.imgObj) return;
+      studioState.isDragging = true;
+      studioState.dragStartX = clientX;
+      studioState.dragStartY = clientY;
+    };
+    const onMove = (clientX, clientY) => {
+      if (!studioState.isDragging) return;
+      const dx = clientX - studioState.dragStartX;
+      const dy = clientY - studioState.dragStartY;
+      studioState.dragStartX = clientX;
+      studioState.dragStartY = clientY;
+      studioState.panX = Math.max(-300, Math.min(300, Math.round(studioState.panX + dx * 1.5)));
+      studioState.panY = Math.max(-300, Math.min(300, Math.round(studioState.panY + dy * 1.5)));
+      syncStudioControlsUI();
+      renderStudioCanvas();
+    };
+    const onEnd = () => {
+      studioState.isDragging = false;
+    };
+
+    canvas.addEventListener("mousedown", e => onStart(e.clientX, e.clientY));
+    window.addEventListener("mousemove", e => onMove(e.clientX, e.clientY));
+    window.addEventListener("mouseup", onEnd);
+
+    canvas.addEventListener("touchstart", e => {
+      if (e.touches[0]) onStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener("touchmove", e => {
+      if (studioState.isDragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener("touchend", onEnd);
+  }
+
+  window.saveStudioImage = async function() {
+    if (!studioState.imgObj) {
+      alert("Please choose a photo from your device first.");
+      return;
+    }
+
+    const dims = getStudioTargetDimensions();
+    const offscreen = document.createElement("canvas");
+    renderStudioCanvas(offscreen, dims.w, dims.h);
+    const dataUrl = offscreen.toDataURL("image/jpeg", 0.85);
+
+    if (studioState.mode === "university") {
+      const uniId = studioState.targetId;
+      if (!uniId) return;
+      if (!cmsState.uniOverrides) cmsState.uniOverrides = {};
+      cmsState.uniOverrides[uniId] = {
+        ...(cmsState.uniOverrides[uniId] || {}),
+        imageUrl: dataUrl
+      };
+      await saveCMSState();
+      applyCMSOverrides();
+      renderAdminUniversitiesTab();
+      closeImageStudio();
+      alert("University campus photo saved and applied!");
+    } else {
+      const title = ($("studio-gallery-title") ? $("studio-gallery-title").value.trim() : "") || "PARK Abroad Campus Photo";
+      const category = $("studio-gallery-category") ? $("studio-gallery-category").value : "Campus & Buildings";
+      const cardSpan = $("studio-gallery-span") ? $("studio-gallery-span").value : "1";
+      const uniSel = $("studio-gallery-uni");
+      const linkedUni = uniSel ? uniSel.value : "";
+      const linkedCountry = (uniSel && uniSel.selectedOptions[0] && uniSel.selectedOptions[0].dataset.country)
+        ? uniSel.selectedOptions[0].dataset.country
+        : "Uzbekistan";
+
+      if (!Array.isArray(cmsState.galleryItems)) cmsState.galleryItems = [];
+
+      const itemObj = {
+        id: studioState.targetId || ("gal-" + Date.now()),
+        title,
+        category,
+        aspectRatio: studioState.ratio,
+        customW: dims.w,
+        customH: dims.h,
+        cardSpan,
+        linkedUni,
+        linkedCountry,
+        imageUrl: dataUrl,
+        updatedAt: new Date().toISOString()
+      };
+
+      const existingIdx = cmsState.galleryItems.findIndex(g => g.id === itemObj.id);
+      if (existingIdx !== -1) {
+        cmsState.galleryItems[existingIdx] = itemObj;
+      } else {
+        cmsState.galleryItems.unshift(itemObj);
+      }
+
+      await saveCMSState();
+      renderGalleryPage();
+      renderAdminGalleryTab();
+      closeImageStudio();
+      alert("Gallery photo saved and published to the Gallery page!");
+    }
+  };
+
+  // =========================================================================
+  // ADMIN TAB 3 & PUBLIC GALLERY PAGE CONTROLLERS
+  // =========================================================================
+  function getAllGalleryItems() {
+    const custom = Array.isArray(cmsState.galleryItems) ? cmsState.galleryItems : [];
+    return [...custom, ...INITIAL_GALLERY_ITEMS];
+  }
+
+  window.renderAdminGalleryTab = function() {
+    const grid = $("admin-gallery-grid");
+    const countEl = $("admin-gallery-count");
+    if (!grid) return;
+
+    const catFilter = $("admin-gallery-cat-filter") ? $("admin-gallery-cat-filter").value : "ALL";
+    let customList = Array.isArray(cmsState.galleryItems) ? cmsState.galleryItems : [];
+    if (catFilter !== "ALL") {
+      customList = customList.filter(g => g.category === catFilter);
+    }
+
+    if (countEl) {
+      countEl.textContent = `${customList.length} uploaded photo${customList.length === 1 ? "" : "s"} (+ ${INITIAL_GALLERY_ITEMS.length} default showcase)`;
+    }
+
+    if (!customList.length) {
+      grid.innerHTML = `
+        <div style="grid-column:1/-1; text-align:center; padding:48px 20px; background:#fff; border:1px dashed var(--color-border); border-radius:12px;">
+          <div style="font-size:16px; font-weight:700; color:var(--color-primary); margin-bottom:6px;">No Custom Gallery Photos Uploaded Yet</div>
+          <p style="font-size:13.5px; color:var(--color-text-muted); margin-bottom:14px;">Click <strong>+ Upload Gallery Photo</strong> above to upload campus, hostel, or departure photos in your chosen size and angle.</p>
+          <button type="button" class="btn btn-sm btn-primary" onclick="openGalleryImageStudio()">+ Upload Gallery Photo</button>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = customList.map(item => `
+      <div class="admin-gal-card">
+        <div class="admin-uni-thumb">
+          <img src="${item.imageUrl}" alt="${item.title}">
+          <span class="admin-uni-country-tag">${item.category}</span>
+          <span class="admin-uni-custom-badge">${item.aspectRatio || '4:3'}</span>
+        </div>
+        <div class="admin-uni-body">
+          <h4>${item.title}</h4>
+          <div class="admin-uni-city">
+            ${item.linkedUni ? `🏛️ ${item.linkedUni}` : 'General Showcase'} · ${item.cardSpan === '2' ? 'Wide (2 Col)' : 'Standard'}
+          </div>
+          <div class="admin-uni-actions">
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="openGalleryImageStudio('${item.id}')">✏️ Size / Angle / Edit</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" style="color:#DC2626; border-color:#FECACA;" onclick="deleteGalleryPhoto('${item.id}')">🗑️ Delete</button>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  };
+
+  window.deleteGalleryPhoto = async function(id) {
+    if (!confirm("Delete this photo from the Gallery?")) return;
+    cmsState.galleryItems = (cmsState.galleryItems || []).filter(g => g.id !== id);
+    await saveCMSState();
+    renderAdminGalleryTab();
+    renderGalleryPage();
+  };
+
+  window.filterGalleryCategory = function(cat) {
+    currentGalleryCatFilter = cat;
+    document.querySelectorAll("#gallery-filter-tabs .gallery-filter-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.cat === cat);
+    });
+    renderGalleryPage();
+  };
+
+  window.renderGalleryPage = function() {
+    const grid = $("public-gallery-grid");
+    const countEl = $("gallery-results-count");
+    if (!grid) return;
+
+    let items = getAllGalleryItems();
+    if (currentGalleryCatFilter !== "ALL") {
+      items = items.filter(g => g.category === currentGalleryCatFilter);
+    }
+
+    if (countEl) {
+      countEl.textContent = `Showing ${items.length} verified photo${items.length === 1 ? "" : "s"}`;
+    }
+
+    if (!items.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:48px 20px; background:#fff; border:1px solid var(--color-border); border-radius:12px;">No photos found in this category yet.</div>`;
+      return;
+    }
+
+    grid.innerHTML = items.map(item => {
+      const ratioCls = item.aspectRatio === "16:9" ? "ratio-16-9"
+        : item.aspectRatio === "1:1" ? "ratio-1-1"
+        : item.aspectRatio === "3:4" ? "ratio-3-4"
+        : item.aspectRatio === "custom" ? "ratio-custom"
+        : "ratio-4-3";
+      const spanCls = item.cardSpan === "2" ? "span-2" : "";
+      const safeTitle = String(item.title || "").replace(/'/g, "\\'");
+      const safeUni = String(item.linkedUni || "").replace(/'/g, "\\'");
+      const safeCountry = String(item.linkedCountry || "Uzbekistan").replace(/'/g, "\\'");
+
+      return `
+        <article class="gallery-card ${spanCls}">
+          <div class="gallery-thumb-wrap ${ratioCls}" onclick="openGalleryLightbox('${item.id}')">
+            <img src="${item.imageUrl}" alt="${item.title}" loading="lazy">
+            <span class="gallery-cat-badge">${item.category}</span>
+          </div>
+          <div class="gallery-card-body">
+            <h3 class="gallery-card-title">${item.title}</h3>
+            ${item.linkedUni ? `<div class="gallery-card-uni">🏛️ ${item.linkedUni}</div>` : ''}
+            <div class="gallery-card-actions">
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="openGalleryLightbox('${item.id}')">View Full Photo</button>
+              <button type="button" class="btn btn-sm btn-whatsapp" onclick="openContextEnquiry('Gallery Photo Enquiry', '${safeUni}', '${safeCountry}', 'Enquiring about photo: ${safeTitle}')">
+                <span>Enquire</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+  };
+
+  window.openGalleryLightbox = function(itemId) {
+    const item = getAllGalleryItems().find(g => g.id === itemId);
+    if (!item) return;
+    currentLightboxItem = item;
+
+    if ($("lightbox-category")) $("lightbox-category").textContent = item.category;
+    if ($("lightbox-title")) $("lightbox-title").textContent = item.title;
+    if ($("lightbox-img")) {
+      $("lightbox-img").src = item.imageUrl;
+      $("lightbox-img").alt = item.title;
+    }
+    if ($("lightbox-meta")) {
+      $("lightbox-meta").textContent = item.linkedUni ? `Campus / University: ${item.linkedUni}` : "PARK International Education — Verified Campus & Admissions Showcase";
+    }
+    if ($("lightbox-enquire-btn")) {
+      $("lightbox-enquire-btn").onclick = function() {
+        closeGalleryLightbox();
+        openContextEnquiry(
+          "Gallery Photo Enquiry",
+          item.linkedUni || "",
+          item.linkedCountry || "Uzbekistan",
+          `Enquiring about gallery photo: ${item.title}`
+        );
+      };
+    }
+
+    const modal = $("gallery-lightbox-modal");
+    if (modal) {
+      modal.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+  };
+
+  window.closeGalleryLightbox = function() {
+    const modal = $("gallery-lightbox-modal");
+    if (modal) {
+      modal.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+  };
+
   // Initialize Entire Page
   function init() {
     try {
@@ -3603,7 +4681,10 @@
     renderServices();
     renderBranches();
     initUniversities();
+    renderGalleryPage();
+    initStudioCanvasDrag();
     initLeadModal();
+    loadCMSState();
 
     // Language toggle removed
     initMobileDrawer();
